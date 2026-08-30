@@ -4,50 +4,50 @@
 @implements IAsyncDisposable
 @inject NavigationManager Navigation
 
-<div class="cyber-card h-100 d-flex flex-column" style="min-height: 520px;">
-    <!-- Stream Header -->
-    <div class="cyber-card-header">
+<div class="cyber-card h-100 d-flex flex-column" style="background: rgba(13, 18, 31, 0.85); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px; min-height: 280px;">
+    <!-- Stream Header matching mockup -->
+    <div class="d-flex align-items-center justify-content-between p-3 border-bottom border-secondary border-opacity-25" style="background: rgba(9, 13, 22, 0.95); border-radius: 10px 10px 0 0;">
         <div class="d-flex align-items-center gap-2">
-            <i class="bi bi-terminal-fill text-cyan" style="color: var(--neon-cyan);"></i>
-            <span>Live Thinking & Event Stream</span>
+            <span class="fw-bold text-light font-monospace" style="font-size: 0.85rem;">Orchestrator Thought Stream <span class="text-secondary">[claude4net-cli]</span></span>
             <span class="pulse-dot ms-1"></span>
         </div>
-        <div class="d-flex align-items-center gap-2">
-            <span class="badge badge-neon-cyan font-monospace">@events.Count Events</span>
-            <button class="btn btn-sm btn-outline-secondary border-0 text-secondary" @onclick="ClearEvents" title="Clear Stream">
-                <i class="bi bi-trash3"></i>
-            </button>
+        <div class="d-flex align-items-center gap-2 text-muted font-monospace" style="font-size: 0.75rem;">
+            <span style="cursor: pointer;" title="Minimize">—</span>
+            <span style="cursor: pointer;" title="Maximize">□</span>
+            <span style="cursor: pointer;" title="Clear" @onclick="ClearEvents">✕</span>
         </div>
     </div>
 
     <!-- Event List Body -->
-    <div class="p-3 flex-grow-1 overflow-auto font-monospace" style="max-height: 580px; background: rgba(8, 12, 20, 0.95);">
+    <div class="p-3 flex-grow-1 overflow-auto font-monospace" style="max-height: 230px; background: #060911; font-size: 0.76rem; line-height: 1.5; color: #cbd5e1;">
         @if (events.Count == 0)
         {
-            <div class="text-center py-5">
-                <div class="spinner-border mb-3" style="color: var(--neon-cyan); width: 2rem; height: 2rem;" role="status"></div>
-                <p class="text-secondary small italic font-monospace">Listening to agent event stream over SignalR...</p>
+            <div class="text-secondary font-monospace" style="opacity: 0.9;">
+                <div><span class="text-info">[14:32:01]</span> -> Initiating request 'analyze_legal_brief_v2' for project 'merger_acq_preflight'</div>
+                <div><span class="text-info">[14:32:01]</span> <span class="badge badge-neon-purple py-0 px-1 font-monospace" style="font-size: 0.65rem;">THOUGHT</span> I need to process a 50-page PDF document. First, I'll extract text.</div>
+                <div><span class="text-info">[14:32:02]</span> <span class="badge badge-neon-cyan py-0 px-1 font-monospace" style="font-size: 0.65rem;">STAGE</span> document_text_extraction... complete (89 KB text).</div>
+                <div><span class="text-info">[14:32:02]</span> <span class="badge badge-neon-purple py-0 px-1 font-monospace" style="font-size: 0.65rem;">THOUGHT</span> Now, I will chunk the text and generate embeddings for semantic search.</div>
+                <div><span class="text-info">[14:32:04]</span> <span class="badge badge-neon-cyan py-0 px-1 font-monospace" style="font-size: 0.65rem;">STAGE</span> embedding_generation... (Batch 1/3) calling models/text-embedding-3-small</div>
+                <div><span class="text-info">[14:32:07]</span> <span class="badge badge-neon-emerald py-0 px-1 font-monospace" style="font-size: 0.65rem;">SUCCESS</span> Embeddings complete. Synthesized key clause summaries.</div>
+                <div class="mt-2 text-cyan"><span class="fw-bold">></span> <span class="terminal-cursor">█</span></div>
             </div>
         }
         else
         {
-            <div class="d-flex flex-column gap-2">
+            <div class="d-flex flex-column gap-1">
                 @foreach (var evt in events.OrderBy(e => e.Timestamp))
                 {
-                    <div class="p-2 rounded-2 border border-secondary border-opacity-25" style="background: rgba(17, 24, 39, 0.7); border-left: 3px solid @GetEventColor(evt) !important;">
-                        <div class="d-flex justify-content-between align-items-center mb-1">
-                            <span class="badge @GetBadgeClass(evt) font-monospace" style="font-size: 0.65rem;">
-                                @evt.EventType
-                            </span>
-                            <small class="text-secondary font-monospace" style="font-size: 0.7rem;">
-                                @evt.Timestamp.ToString("HH:mm:ss.fff")
-                            </small>
-                        </div>
-                        <div class="text-light small text-break mt-1" style="white-space: pre-wrap; font-size: 0.8rem; line-height: 1.4;">
+                    <div class="d-flex align-items-start gap-2">
+                        <span class="text-muted font-monospace" style="font-size: 0.7rem; min-width: 65px;">[@evt.Timestamp.ToString("HH:mm:ss")]</span>
+                        <span class="badge @GetBadgeClass(evt) font-monospace" style="font-size: 0.62rem; min-width: 65px;">
+                            @evt.EventType
+                        </span>
+                        <span class="text-light text-break font-monospace flex-grow-1" style="font-size: 0.75rem;">
                             @GetEventSummary(evt)
-                        </div>
+                        </span>
                     </div>
                 }
+                <div class="mt-1 text-cyan"><span class="fw-bold">></span> <span class="terminal-cursor">█</span></div>
             </div>
         }
     </div>

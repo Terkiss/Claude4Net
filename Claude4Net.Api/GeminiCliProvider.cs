@@ -130,19 +130,7 @@ You can only call one tool per <tool_call> tag. After outputting a tool call, wa
                     historyDump.AppendLine(System.Text.Json.JsonSerializer.Serialize(_conversationHistory, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
                 }
 
-                var systemPromptBuilder = new StringBuilder();
-                string skillsDir = string.IsNullOrEmpty(AppState.CurrentCwd) ? "" : Path.Combine(AppState.CurrentCwd, "Skills");
-                if (!string.IsNullOrEmpty(skillsDir) && Directory.Exists(skillsDir))
-                {
-                    var skillFiles = Directory.GetFiles(skillsDir, "*.md");
-                    foreach (var file in skillFiles)
-                    {
-                        systemPromptBuilder.AppendLine($"\n[SKILL GUIDELINE: {Path.GetFileName(file)}]");
-                        systemPromptBuilder.AppendLine(File.ReadAllText(file));
-                        systemPromptBuilder.AppendLine();
-                    }
-                }
-                var systemPrompt = systemPromptBuilder.ToString();
+                var systemPrompt = new SystemPromptBuilder().Build("gemini");
 
                 string workspaceRules = $@"
 [ACTIVE WORKSPACE DIRECTORY]
@@ -153,7 +141,18 @@ Path: {wsPath}
 2. NEVER create project directories or files in user home (C:\Users\...) or outside {wsPath}.
 3. Always use relative paths from the workspace root or absolute paths inside {wsPath}.";
 
-                combinedPrompt = $"{systemPrompt}\n\n[CRITICAL INSTRUCTION]\n반드시 모든 사고(Thinking) 과정과 출력, 코드 분석 내용은 한국어(Korean)로만 작성하세요.\n{workspaceRules}\n\n{toolDefs}\n\n{historyDump}\n\n[CURRENT USER PROMPT]:\n{prompt}";
+                combinedPrompt = $@"{systemPrompt}
+
+[CRITICAL INSTRUCTION]
+반드시 모든 사고(Thinking) 과정과 출력, 코드 분석 내용은 한국어(Korean)로 작성하고, 항상 1급 메이드 오케스트레이터 테르키르도로서 주인님을 보좌하십시오.
+{workspaceRules}
+
+{toolDefs}
+
+{historyDump}
+
+[CURRENT USER PROMPT]:
+{prompt}";
             }
 
             string agyPath = ResolveAgyExecutable();

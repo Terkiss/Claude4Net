@@ -39,7 +39,7 @@
     "filename": "SKILL.md",
     "name": "implement-feature",
     "description": "Implement project code, features, bug fixes, refactors, configuration changes, dependencies, state management, API calls, and UI code while following existing project patterns. Use when requirements are clear enough to edit code; do not use for product planning, UX-only review, architecture decisions, test-only work, or release readiness unless code changes are required.",
-    "content_hash": "d57cab59ce4d71ac9f3fb30fb2a015fa"
+    "content_hash": "326e3109f614d013ed37bc31b45448bf"
   },
   {
     "filepath": ".agents/skills/mcp-builder/SKILL.md",
@@ -47,6 +47,13 @@
     "name": "mcp-builder",
     "description": "MCP (Model Context Protocol) server building principles.",
     "content_hash": "3865916369d43b46cca58a7891fed19a"
+  },
+  {
+    "filepath": ".agents/skills/multi-agent-conference/SKILL.md",
+    "filename": "SKILL.md",
+    "name": "multi-agent-conference",
+    "description": "Orchestrate structured multi-model, multi-perspective collaborative meetings and adversarial debate roundtables (e.g. Architect, Implementer, Adversary, UX/UI, QA) to resolve complex design dilemmas, synthesize consensus, and author ADRs/specs.",
+    "content_hash": "7c21f0199751eb7eb98031088fa919a2"
   },
   {
     "filepath": ".agents/skills/operate-app/SKILL.md",
@@ -60,7 +67,7 @@
     "filename": "SKILL.md",
     "name": "plan-architecture",
     "description": "Plan or review app/project architecture, module boundaries, API contracts, data models, authentication, authorization, privacy, storage, migrations, security, dependency boundaries, and ADRs. Use when implementation depends on technical structure, API/data/auth decisions, or high-risk privacy/security choices; do not use for straightforward code edits that fit existing architecture.",
-    "content_hash": "f91bde5fb10f39712f391c5f4b945fb5"
+    "content_hash": "a7559df8c9c16e519a81c9447080c19a"
   },
   {
     "filepath": ".agents/skills/plan-product/SKILL.md",
@@ -84,6 +91,13 @@
     "content_hash": "213f515e191aee0218d0f508ca7e8085"
   },
   {
+    "filepath": ".agents/skills/sandbox-goal-merge/SKILL.md",
+    "filename": "SKILL.md",
+    "name": "sandbox-goal-merge",
+    "description": "Manage isolated subagent sandbox goals (src/goal(n)/, 25-turn budget) and orchestrate safe, verified merge pipelines into main project src/ with zero-defect build and test verification.",
+    "content_hash": "6d7fe9a6617508afe7b779db9906a682"
+  },
+  {
     "filepath": ".agents/skills/self-evolution/SKILL.md",
     "filename": "SKILL.md",
     "name": "self-evolution",
@@ -102,6 +116,6 @@
     "filename": "SKILL.md",
     "name": "verify-change",
     "description": "Add, update, or run project verification, including unit tests, UI component tests, integration tests, snapshot/golden tests, mocks, CI checks, project-specific static analysis, project-specific tests, regression checks, failure triage, and coverage. Use when behavior changes, tests are requested, CI fails, or completion depends on evidence; do not use as the primary skill for designing product/UI/architecture or implementing code unless verification work is needed.",
-    "content_hash": "86df70fcef23387e98a7b1f04652193a"
+    "content_hash": "e5f580a4413130a9d89fd587e8d31afd"
   }
 ]

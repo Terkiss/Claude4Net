@@ -25,7 +25,8 @@ class TestSkillIndexer(unittest.TestCase):
         with open(self.meta_file, "r", encoding="utf-8") as f:
             data = json.load(f)
             
-        self.assertEqual(len(data), 15, f"Expected 15 skills, but found {len(data)}")
+        self.assertGreaterEqual(len(data), 16, f"Expected at least 16 skills, but found {len(data)}")
+        self.assertTrue(any(item["name"] == "multi-agent-conference" for item in data), "multi-agent-conference skill not found in metadata")
         
         for item in data:
             path = item["filepath"]

@@ -8,6 +8,7 @@ using Claude4Net.Api;
 using Claude4Net.Tools;
 using Claude4Net.Commands;
 using Claude4Net.Runtime.Handlers;
+using Claude4Net.Runtime.CodeGraph;
 using Claude4Net.Discord;
 using Claude4Net.Dashboard;
 using RuntimeServices = Claude4Net.Runtime.Services;
@@ -68,6 +69,9 @@ public static class CliServiceRegistration
         services.AddSingleton<ITool, FileWriteTool>();
         services.AddSingleton<ITool, FileEditTool>();
         services.AddSingleton<ITool, LsTool>();
+        services.AddSingleton<ITool, CodeGraphTool>();
+        services.AddSingleton<ITool, Claude4Net.Runtime.Actors.SubagentTool>();
+        services.AddSingleton<Claude4Net.Runtime.Actors.SubagentActorEngine>(sp => Claude4Net.Runtime.Actors.SubagentActorEngine.Instance);
 
         // 런타임 핵심 구성 요소
         services.AddSingleton<ISmartRouter, SmartRouter>();

@@ -80,9 +80,28 @@ namespace Claude4Net.Runtime
         }
 
         /// <summary>
+        /// Goal의 첫 번째 시작용 킥오프 프롬프트를 생성합니다.
+        /// </summary>
+        public static string BuildInitialPrompt(GoalState goal)
+        {
+            goal.TurnCount = 1;
+            return $@"
+[AUTONOMOUS GOAL START — Goal #{goal.Id}]
+목표: {goal.Objective}
+턴: 1/{(goal.MaxTurns > 0 ? goal.MaxTurns.ToString() : "∞")}
+
+위 목표를 달성하기 위해 첫 번째 실행 단계에 착수하십시오.
+- 필요한 도구를 적극적으로 호출하여 시스템/파일 상태를 조사하고 작업을 수행하세요.
+- 목표가 완료되었다면 응답에 '[GOAL_COMPLETED]'를 포함하세요.
+- 더 이상 진행할 수 없거나 막혔다면 '[GOAL_BLOCKED]'를 포함하세요.
+불필요한 인사말 없이 즉시 실행에 착수하세요.
+";
+        }
+
+        /// <summary>
         /// Goal의 현재 상태를 기반으로 다음 턴용 continuation prompt를 생성합니다.
         /// </summary>
-        private static string BuildContinuationPrompt(GoalState goal)
+        public static string BuildContinuationPrompt(GoalState goal)
         {
             return $@"
 [AUTONOMOUS CONTINUATION — Goal #{goal.Id}]

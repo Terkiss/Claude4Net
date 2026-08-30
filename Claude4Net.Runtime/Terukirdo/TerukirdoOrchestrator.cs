@@ -140,48 +140,14 @@ namespace Claude4Net.Runtime.Terukirdo
         {
             try
             {
-                string root = workspaceRoot ?? AppState.CurrentCwd ?? Environment.CurrentDirectory;
-
-                if (Directory.Exists(root))
-                {
-                    // 1. Direct workspace root scan for Terukirdo_Protocol_v*.md
-                    var files = System.IO.Directory.GetFiles(root, "Terukirdo_Protocol_v*.md");
-                    if (files.Length > 0)
-                    {
-                        string fileName = System.IO.Path.GetFileNameWithoutExtension(files[0]);
-                        int vIdx = fileName.IndexOf("_v", StringComparison.OrdinalIgnoreCase);
-                        if (vIdx >= 0) return fileName.Substring(vIdx + 1);
-                    }
-
-                    // 2. docs/ directory scan
-                    string docsDir = System.IO.Path.Combine(root, "docs");
-                    if (System.IO.Directory.Exists(docsDir))
-                    {
-                        var docFiles = System.IO.Directory.GetFiles(docsDir, "Terukirdo_Protocol_v*.md");
-                        if (docFiles.Length > 0)
-                        {
-                            string fileName = System.IO.Path.GetFileNameWithoutExtension(docFiles[0]);
-                            int vIdx = fileName.IndexOf("_v", StringComparison.OrdinalIgnoreCase);
-                            if (vIdx >= 0) return fileName.Substring(vIdx + 1);
-                        }
-                    }
-
-                    // 3. AGENTS.md parsing
-                    string agentsMd = System.IO.Path.Combine(root, "AGENTS.md");
-                    if (System.IO.File.Exists(agentsMd))
-                    {
-                        string content = System.IO.File.ReadAllText(agentsMd);
-                        var match = System.Text.RegularExpressions.Regex.Match(content, @"Terukirdo_Protocol_(v[0-9\.]+)\.md", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                        if (match.Success)
-                        {
-                            return match.Groups[1].Value;
-                        }
-                    }
-                }
+                var resolver = new TerukirdoProtocolResolver();
+                var result = resolver.ResolveProtocol(workspaceRoot);
+                return result.Version;
             }
-            catch { }
-
-            return "v5.4";
+            catch
+            {
+                return TerukirdoProtocolResolver.EmbeddedVersionString;
+            }
         }
 
         public async Task<TerukirdoStatusSummary> GetStatusAsync(CancellationToken ct = default)

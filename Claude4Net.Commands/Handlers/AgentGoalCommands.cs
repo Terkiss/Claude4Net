@@ -81,6 +81,13 @@ namespace Claude4Net.Commands.Handlers
             AnsiConsole.MarkupLine($"[italic]{Markup.Escape(objective)}[/]");
             AnsiConsole.MarkupLine("[grey]The agent will autonomously continue until the objective is met, budget is exhausted, or you type !goal clear.[/]");
 
+            var broker = sp?.GetService(typeof(IInputBroker)) as IInputBroker;
+            if (broker != null)
+            {
+                string initialPrompt = GoalDispatcher.BuildInitialPrompt(goal);
+                broker.TryWrite(new InputContext(initialPrompt, new NullOutputHandler(), null));
+            }
+
             return Task.FromResult($"Goal activated: {Markup.Escape(objective)}");
         }
 

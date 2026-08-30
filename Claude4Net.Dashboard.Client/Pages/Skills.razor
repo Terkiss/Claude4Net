@@ -1,91 +1,358 @@
 @page "/skills"
 @rendermode InteractiveServer
 @using Microsoft.AspNetCore.SignalR.Client
-@using Claude4Net.Dashboard.Client.Models
+@using Claude4Net.SDK.Skills
 @inject NavigationManager NavigationManager
 @implements IAsyncDisposable
 
-<PageTitle>Skills Management</PageTitle>
+<PageTitle>Dynamic Skill Forge</PageTitle>
 
 <div class="container-fluid p-0">
-    <div class="d-flex justify-content-between align-items-center mb-3">
+    <!-- Top Header -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
         <div>
-            <h4 class="fw-bold text-light mb-0"><i class="bi bi-gear-wide-connected text-cyan me-2" style="color: var(--neon-cyan);"></i> Autonomous Skill Registry & SkillOpt</h4>
-            <small class="text-muted font-monospace">Self-Evolving Agent Skills, Benchmark Evaluations & Mutation Proposals</small>
+            <h4 class="fw-bold text-light mb-0 font-monospace" style="letter-spacing: -0.5px;">
+                <i class="bi bi-lightbulb-fill text-cyan me-2" style="color: var(--neon-cyan);"></i> Dynamic Skill Forge & Self-Evolution
+            </h4>
+            <small class="text-muted font-monospace">Roslyn In-Memory Compiler, Hot-Reloadable Tools & SkillOpt Trajectory Optimizer</small>
         </div>
-        <div class="d-flex gap-2">
-            <button type="button" class="btn btn-sm @(activeTab == "registered" ? "btn-primary font-monospace" : "btn-outline-secondary")" @onclick='() => SetActiveTab("registered")'>
-                <i class="bi bi-collection me-1"></i> Registered Skills (@skills.Count)
+        <div class="d-flex gap-2 align-items-center mt-2 mt-sm-0">
+            <button type="button" class="btn btn-sm @(activeTab == "forge" ? "btn-primary font-monospace" : "btn-outline-secondary font-monospace")" @onclick='() => SetActiveTab("forge")'>
+                <i class="bi bi-code-square me-1"></i> Skill Forge & Editor
             </button>
-            <button type="button" class="btn btn-sm @(activeTab == "proposals" ? "btn-primary font-monospace" : "btn-outline-secondary")" @onclick='() => SetActiveTab("proposals")'>
-                <i class="bi bi-lightbulb me-1"></i> Evolution Proposals (@proposals.Count)
+            <button type="button" class="btn btn-sm @(activeTab == "proposals" ? "btn-primary font-monospace" : "btn-outline-secondary font-monospace")" @onclick='() => SetActiveTab("proposals")'>
+                <i class="bi bi-stars me-1"></i> Self-Evolution Proposals (@(_state?.PendingProposalsCount ?? 0))
             </button>
-            <button type="button" class="btn btn-sm btn-outline-secondary font-monospace" @onclick="LoadSkills" disabled="@isLoading">
+            <button type="button" class="btn btn-sm btn-outline-secondary font-monospace" @onclick="LoadForgeState" disabled="@isLoading">
                 @if (isLoading)
                 {
                     <span class="spinner-border spinner-border-sm me-1" role="status"></span>
-                    <span>Loading...</span>
                 }
                 else
                 {
-                    <i class="bi bi-arrow-clockwise me-1"></i><span>Refresh</span>
+                    <i class="bi bi-arrow-clockwise me-1"></i>
                 }
+                <span>새로고침</span>
             </button>
         </div>
     </div>
 
-    @if (!string.IsNullOrEmpty(errorMessage))
+    <!-- 4 Top KPI Cards -->
+    <div class="row g-3 mb-4">
+        <!-- 1. Active Skills -->
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="cyber-card p-3 h-100 position-relative overflow-hidden" style="background: rgba(13, 18, 31, 0.85); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px;">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <span class="text-muted font-monospace small">Active Skills</span>
+                        <h2 class="fw-bold font-monospace text-light my-1" style="font-size: 1.85rem;">@(_state?.TotalActiveSkills ?? 24) Active</h2>
+                        <div class="small font-monospace text-cyan" style="color: var(--neon-cyan); font-size: 0.78rem;">
+                            <i class="bi bi-check2-circle me-1"></i> Ready for Agent Ingestion
+                        </div>
+                    </div>
+                    <div class="text-cyan p-2 rounded bg-dark border border-secondary border-opacity-25">
+                        <i class="bi bi-cpu" style="font-size: 1.4rem;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Self-Evolved Skills -->
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="cyber-card p-3 h-100 position-relative overflow-hidden" style="background: rgba(13, 18, 31, 0.85); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px;">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <span class="text-muted font-monospace small">Self-Evolved Skills</span>
+                        <h2 class="fw-bold font-monospace text-light my-1" style="font-size: 1.85rem; color: #a78bfa;">@(_state?.SelfEvolvedCount ?? 6) Evolved</h2>
+                        <div class="small font-monospace" style="font-size: 0.78rem; color: #c084fc;">
+                            <i class="bi bi-arrow-up-right me-1"></i> Trajectory Mined & Promoted
+                        </div>
+                    </div>
+                    <div class="text-purple p-2 rounded bg-dark border border-secondary border-opacity-25" style="color: #a78bfa;">
+                        <i class="bi bi-stars" style="font-size: 1.4rem;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. Avg Benchmark Score -->
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="cyber-card p-3 h-100 position-relative overflow-hidden" style="background: rgba(13, 18, 31, 0.85); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px;">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <span class="text-muted font-monospace small">SkillOpt Benchmark</span>
+                        <h2 class="fw-bold font-monospace text-emerald my-1" style="font-size: 1.85rem; color: var(--neon-emerald);">@((_state?.AvgBenchmarkScore ?? 98.1).ToString("F1"))%</h2>
+                        <div class="small font-monospace text-muted" style="font-size: 0.78rem;">
+                            Pass Rate & Token Efficiency
+                        </div>
+                    </div>
+                    <div class="text-emerald p-2 rounded bg-dark border border-secondary border-opacity-25" style="color: var(--neon-emerald);">
+                        <i class="bi bi-graph-up-arrow" style="font-size: 1.4rem;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. Mutation Proposals -->
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="cyber-card p-3 h-100 position-relative overflow-hidden" style="background: rgba(13, 18, 31, 0.85); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px;">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <span class="text-muted font-monospace small">Pending Mutations</span>
+                        <h2 class="fw-bold font-monospace text-warning my-1" style="font-size: 1.85rem;">@(_state?.PendingProposalsCount ?? 0) Proposals</h2>
+                        <div class="small font-monospace text-warning" style="font-size: 0.78rem;">
+                            <span class="pulse-dot me-1"></span> Ready for 1-Click Promote
+                        </div>
+                    </div>
+                    <div class="text-warning p-2 rounded bg-dark border border-secondary border-opacity-25">
+                        <i class="bi bi-boxes" style="font-size: 1.4rem;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(statusMessage))
     {
-        <div class="alert alert-danger font-monospace small" role="alert">
-            <i class="bi bi-exclamation-triangle-fill me-2"></i> @errorMessage
+        <div class="alert alert-info font-monospace small d-flex justify-content-between align-items-center" role="alert">
+            <div><i class="bi bi-info-circle-fill me-2"></i> @statusMessage</div>
+            <button class="btn btn-sm btn-link text-info p-0" @onclick='() => statusMessage = ""'>✕</button>
         </div>
     }
 
-    @if (!string.IsNullOrEmpty(successMessage))
+    <!-- TAB 1: Dynamic Skill Forge & Roslyn Editor -->
+    @if (activeTab == "forge")
     {
-        <div class="alert alert-success font-monospace small" role="alert">
-            <i class="bi bi-check-circle-fill me-2"></i> @successMessage
-        </div>
-    }
+        <div class="row g-3">
+            <!-- Left: Skill List & Filters -->
+            <div class="col-12 col-lg-5">
+                <div class="cyber-card p-3 h-100" style="background: rgba(13, 18, 31, 0.85); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px;">
+                    <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-secondary border-opacity-25">
+                        <span class="fw-bold text-light font-monospace small"><i class="bi bi-collection me-1"></i> Skill Registry (@(_state?.Skills.Count ?? 0))</span>
+                        <button type="button" class="btn btn-sm btn-info font-monospace fw-bold" style="font-size: 0.76rem; background-color: var(--neon-cyan); color: #050811; border: none;" @onclick="CreateNewSkill">
+                            <i class="bi bi-plus-circle-fill me-1"></i> 새 스킬 작성
+                        </button>
+                    </div>
 
-    @if (isLoading && skills.Count == 0 && proposals.Count == 0)
-    {
-        <div class="cyber-card p-5 text-center">
-            <div class="spinner-border text-info mb-3" role="status"></div>
-            <div class="text-muted small font-monospace">Loading skill registry and evolution pipeline...</div>
-        </div>
-    }
-    else if (activeTab == "registered")
-    {
-        <div class="cyber-card p-3">
-            <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-secondary border-opacity-25">
-                <span class="fw-bold text-light small"><i class="bi bi-cpu me-1"></i> Active Agent Skills (@skills.Count)</span>
-                <span class="badge badge-neon-cyan font-monospace">Hot-Reloadable</span>
+                    <div class="d-flex flex-column gap-2" style="max-height: 540px; overflow-y: auto;">
+                        @if (_state?.Skills != null)
+                        {
+                            @foreach (var skill in _state.Skills)
+                            {
+                                var isSelected = _selectedSkill?.Id == skill.Id;
+                                var isDraft = skill.Id.StartsWith("skill-draft-");
+                                <div class="p-2 rounded font-monospace"
+                                     style="background: @(isSelected ? "rgba(0, 240, 255, 0.12)" : "rgba(18, 24, 38, 0.6)"); border: 1px solid @(isSelected ? "var(--neon-cyan)" : (isDraft ? "rgba(255, 200, 0, 0.5)" : "rgba(255,255,255,0.05)")); cursor: pointer; transition: all 0.15s ease;"
+                                     @onclick="() => SelectSkill(skill)">
+                                    <div class="d-flex justify-content-between align-items-start mb-1">
+                                        <div class="d-flex align-items-center gap-1">
+                                            @if (isDraft)
+                                            {
+                                                <span class="badge bg-warning text-dark" style="font-size: 0.65rem;">DRAFT</span>
+                                            }
+                                            <span class="badge @(skill.Kind == SkillFormatKind.RoslynCSharp ? "badge-neon-purple" : "badge-neon-cyan")" style="font-size: 0.65rem;">
+                                                @(skill.Kind == SkillFormatKind.RoslynCSharp ? "Roslyn C#" : "SKILL.md")
+                                            </span>
+                                            <strong class="text-light text-truncate" style="font-size: 0.82rem; max-width: 160px;">@skill.Name</strong>
+                                        </div>
+                                        <span class="badge @(skill.Scope == SkillScope.Local ? "bg-dark border border-secondary" : "badge-neon-emerald")" style="font-size: 0.62rem;">
+                                            @skill.Scope
+                                        </span>
+                                    </div>
+                                    <p class="text-muted small mb-1 text-truncate" style="font-size: 0.72rem;">@skill.Description</p>
+                                    <div class="d-flex justify-content-between align-items-center" style="font-size: 0.68rem;">
+                                        <span class="text-secondary text-truncate" style="max-width: 180px;">@skill.FilePath</span>
+                                        <span class="text-emerald" style="color: var(--neon-emerald);">@skill.BenchmarkScore.ToString("F1")% Score</span>
+                                    </div>
+                                </div>
+                            }
+                        }
+                    </div>
+                </div>
             </div>
 
-            @if (skills.Count == 0)
+            <!-- Right: Roslyn & Markdown Code Editor -->
+            <div class="col-12 col-lg-7">
+                <div class="cyber-card p-3 h-100 d-flex flex-column justify-content-between" style="background: rgba(13, 18, 31, 0.85); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px; min-height: 580px;">
+                    @if (_selectedSkill != null)
+                    {
+                        <div>
+                            <!-- Editor Header -->
+                            <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 pb-2 border-bottom border-secondary border-opacity-25 gap-2">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="badge @(_selectedSkill.Kind == SkillFormatKind.RoslynCSharp ? "badge-neon-purple" : "badge-neon-cyan") font-monospace">
+                                        @(_selectedSkill.Kind == SkillFormatKind.RoslynCSharp ? "⚡ Roslyn C# Tool" : "📝 Markdown Skill")
+                                    </span>
+                                    <input type="text" class="form-control form-control-sm bg-dark text-light border-secondary border-opacity-50 font-monospace"
+                                           style="width: 200px; font-size: 0.82rem;"
+                                           value="@_selectedSkill.Name"
+                                           @oninput="OnNameChanged"
+                                           placeholder="skill-name" />
+                                </div>
+                                <div class="d-flex align-items-center gap-2">
+                                    <select class="form-select form-select-sm bg-dark text-light border-secondary border-opacity-50 font-monospace"
+                                            style="width: 110px; font-size: 0.75rem;"
+                                            value="@_selectedSkill.Scope"
+                                            @onchange="OnScopeChanged">
+                                        <option value="@SkillScope.Local">Local</option>
+                                        <option value="@SkillScope.Global">Global</option>
+                                    </select>
+                                    <select class="form-select form-select-sm bg-dark text-light border-secondary border-opacity-50 font-monospace"
+                                            style="width: 130px; font-size: 0.75rem;"
+                                            value="@_selectedSkill.Kind"
+                                            @onchange="OnFormatKindChanged">
+                                        <option value="@SkillFormatKind.Markdown">SKILL.md</option>
+                                        <option value="@SkillFormatKind.RoslynCSharp">Roslyn C#</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- Description Input -->
+                            <div class="mb-2">
+                                <input type="text" class="form-control form-control-sm bg-dark text-muted border-secondary border-opacity-25 font-monospace"
+                                       style="font-size: 0.75rem;"
+                                       @bind="_selectedSkill.Description"
+                                       placeholder="스킬에 대한 간략한 설명 (예: 고성능 데이터 파싱 도구)..." />
+                            </div>
+
+                            <!-- Code Textarea -->
+                            <div class="mb-2">
+                                <textarea class="form-control bg-dark text-light font-monospace"
+                                          style="height: 310px; font-size: 0.78rem; background: #060911 !important; border-color: rgba(255,255,255,0.08); line-height: 1.45; resize: none;"
+                                          @bind="_selectedSkill.Content"
+                                          placeholder="Enter skill implementation or SKILL.md guidelines..."></textarea>
+                            </div>
+
+                            <!-- Diagnostics & Compilation Log Panel -->
+                            <div class="p-2 rounded font-monospace mb-2" style="background: #090d16; border: 1px solid rgba(255,255,255,0.05); font-size: 0.72rem; max-height: 90px; overflow-y: auto;">
+                                <div class="d-flex justify-content-between text-muted mb-1">
+                                    <span>Roslyn Diagnostics:</span>
+                                    <span>@(_lastCompilation != null ? $"{_lastCompilation.ElapsedMs:F1}ms" : "Idle")</span>
+                                </div>
+                                @if (_lastCompilation != null)
+                                {
+                                    @if (_lastCompilation.Success)
+                                    {
+                                        <div class="text-emerald" style="color: var(--neon-emerald);"><i class="bi bi-check-circle me-1"></i> Compilation Succeeded: Assembly @_lastCompilation.AssemblyName ready for hot-reload.</div>
+                                    }
+                                    else
+                                    {
+                                        @foreach (var diag in _lastCompilation.Diagnostics)
+                                        {
+                                            <div class="text-danger"><i class="bi bi-x-circle me-1"></i> @diag</div>
+                                        }
+                                    }
+                                }
+                                else
+                                {
+                                    <div class="text-muted">No compilation errors detected. Ready to hot-reload.</div>
+                                }
+                            </div>
+                        </div>
+
+                        <!-- Editor Footer Action Buttons -->
+                        <div class="d-flex flex-wrap justify-content-between align-items-center pt-2 border-top border-secondary border-opacity-25 font-monospace gap-2">
+                            <span class="text-muted small text-truncate" style="max-width: 320px;" title="@_selectedSkill.FilePath">Path: @_selectedSkill.FilePath</span>
+                            <div class="d-flex gap-2">
+                                @if (_selectedSkill.Kind == SkillFormatKind.RoslynCSharp)
+                                {
+                                    <button class="btn btn-sm btn-outline-info font-monospace" @onclick="CompileSkill" disabled="@isProcessing" style="font-size: 0.75rem;">
+                                        <i class="bi bi-play-circle me-1"></i> 컴파일 테스트
+                                    </button>
+                                }
+                                <button class="btn btn-sm btn-primary font-monospace" @onclick="SaveAndHotReload" disabled="@isProcessing" style="font-size: 0.75rem; background-color: var(--neon-cyan); color: #050811; border: none; font-weight: bold;">
+                                    <i class="bi bi-lightning-charge-fill me-1"></i> 즉시 핫리로딩
+                                </button>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="d-flex flex-column align-items-center justify-content-center h-100 text-muted font-monospace py-5">
+                            <i class="bi bi-code-slash mb-2" style="font-size: 2.5rem;"></i>
+                            <h6>선택된 스킬이 없습니다</h6>
+                            <p class="small">좌측 레지스트리에서 스킬을 선택하거나 [+ 새 스킬 작성]을 클릭하십시오.</p>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+
+    <!-- TAB 2: Self-Evolution Proposals & Benchmark Matrix -->
+    @if (activeTab == "proposals")
+    {
+        <div class="cyber-card p-3" style="background: rgba(13, 18, 31, 0.85); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px;">
+            <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-secondary border-opacity-25">
+                <span class="fw-bold text-light font-monospace small"><i class="bi bi-stars text-cyan me-1"></i> Trajectory Mining Mutation Proposals</span>
+                <span class="badge badge-neon-purple font-monospace">SkillOpt Autonomous Optimization</span>
+            </div>
+
+            @if (_state?.Proposals == null || !_state.Proposals.Any())
             {
-                <div class="p-4 text-center text-muted font-monospace small">No registered skills found in .agents/skills/</div>
+                <div class="p-5 text-center text-muted font-monospace small">대기 중인 자가 진화 스킬 제안이 없습니다.</div>
             }
             else
             {
                 <div class="row g-3">
-                    @foreach (var skill in skills)
+                    @foreach (var prop in _state.Proposals)
                     {
-                        <div class="col-12 col-md-6 col-xl-4">
-                            <div class="p-3 rounded h-100 d-flex flex-column justify-content-between" style="background: rgba(14, 19, 28, 0.9); border: 1px solid rgba(255,255,255,0.06);">
+                        <div class="col-12 col-xl-6">
+                            <div class="p-3 rounded h-100 d-flex flex-column justify-content-between font-monospace" style="background: rgba(9, 13, 22, 0.95); border: 1px solid rgba(0, 240, 255, 0.25);">
                                 <div>
                                     <div class="d-flex justify-content-between align-items-start mb-2">
-                                        <h6 class="text-info fw-bold font-monospace mb-0 text-truncate">@skill.DisplayName</h6>
-                                        <span class="badge bg-dark border border-secondary border-opacity-50 text-muted font-monospace" style="font-size: 0.68rem;">@skill.Id</span>
+                                        <div>
+                                            <span class="badge badge-neon-cyan me-1" style="font-size: 0.68rem;">@prop.ProposalId</span>
+                                            <h6 class="text-light fw-bold mb-0 d-inline">@prop.SuggestedName</h6>
+                                        </div>
+                                        <span class="badge @(prop.Status == "Pending" ? "badge bg-warning text-dark" : "badge-neon-emerald")" style="font-size: 0.68rem;">
+                                            @prop.Status
+                                        </span>
                                     </div>
-                                    <p class="text-light small mb-3 font-monospace" style="font-size: 0.82rem; min-height: 40px;">@skill.SourcePath</p>
+
+                                    <div class="p-2 rounded bg-dark bg-opacity-75 text-muted small mb-3" style="font-size: 0.75rem; border: 1px dashed rgba(255,255,255,0.1);">
+                                        <strong class="text-info">분석 근거:</strong> @prop.Rationale
+                                    </div>
+
+                                    <!-- SkillOpt Benchmark Scorecards -->
+                                    <div class="row g-2 text-center mb-3">
+                                        <div class="col-4">
+                                            <div class="p-2 rounded bg-dark border border-secondary border-opacity-25">
+                                                <small class="text-muted d-block" style="font-size: 0.65rem;">토큰 절감률</small>
+                                                <span class="fw-bold text-emerald" style="color: var(--neon-emerald); font-size: 0.95rem;">+@prop.TokensSavedPct.ToString("F1")%</span>
+                                            </div>
+                                        </div>
+                                        <div class="col-4">
+                                            <div class="p-2 rounded bg-dark border border-secondary border-opacity-25">
+                                                <small class="text-muted d-block" style="font-size: 0.65rem;">레이턴시 단축</small>
+                                                <span class="fw-bold text-info" style="font-size: 0.95rem;">-@prop.LatencyReductionPct.ToString("F1")%</span>
+                                            </div>
+                                        </div>
+                                        <div class="col-4">
+                                            <div class="p-2 rounded bg-dark border border-secondary border-opacity-25">
+                                                <small class="text-muted d-block" style="font-size: 0.65rem;">벤치마크 점수</small>
+                                                <span class="fw-bold text-light" style="font-size: 0.95rem;">@prop.BenchmarkPassRate.ToString("F1")%</span>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
-                                <div>
-                                    <div class="d-flex justify-content-between small text-muted font-monospace pt-2 border-top border-secondary border-opacity-10">
-                                        <span>Score: <span class="text-info">@skill.Metrics.AverageScore.ToString("F1")</span></span>
-                                        <span>Success: <span class="text-emerald" style="color: var(--neon-emerald);">@skill.Metrics.SuccessCount</span></span>
-                                        <span>Fail: <span class="text-danger">@skill.Metrics.FailureCount</span></span>
+
+                                <div class="d-flex justify-content-between align-items-center pt-2 border-top border-secondary border-opacity-25">
+                                    <span class="text-muted" style="font-size: 0.7rem;">타입: @(prop.Kind == SkillFormatKind.RoslynCSharp ? "Roslyn C#" : "SKILL.md")</span>
+                                    <div class="d-flex gap-2">
+                                        @if (prop.Status == "Pending")
+                                        {
+                                            <button class="btn btn-sm btn-outline-danger font-monospace py-0 px-2" style="font-size: 0.75rem;" @onclick="() => RejectProposal(prop.ProposalId)" disabled="@isProcessing">
+                                                반려
+                                            </button>
+                                            <button class="btn btn-sm btn-success font-monospace py-0 px-2" style="font-size: 0.75rem;" @onclick="() => PromoteProposal(prop.ProposalId)" disabled="@isProcessing">
+                                                <i class="bi bi-check2-circle me-1"></i> 1-클릭 정식 승격 & 핫로드
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge badge-neon-emerald">승격 완료</span>
+                                        }
                                     </div>
                                 </div>
                             </div>
@@ -95,73 +362,22 @@
             }
         </div>
     }
-    else if (activeTab == "proposals")
-    {
-        <div class="cyber-card p-3">
-            <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-secondary border-opacity-25">
-                <span class="fw-bold text-light small"><i class="bi bi-lightbulb me-1"></i> SkillOpt Mutation Proposals (@proposals.Count)</span>
-                <span class="badge badge-neon-purple font-monospace">Autonomous Evolution</span>
-            </div>
-
-            @if (proposals.Count == 0)
-            {
-                <div class="p-4 text-center text-muted font-monospace small">No pending mutation proposals at this time.</div>
-            }
-            else
-            {
-                <div class="table-responsive">
-                    <table class="table table-dark table-hover align-middle mb-0" style="background: transparent;">
-                        <thead>
-                            <tr class="text-muted small border-secondary border-opacity-25 font-monospace">
-                                <th>SKILL ID</th>
-                                <th>TITLE</th>
-                                <th>RATIONALE</th>
-                                <th>STATUS</th>
-                                <th class="text-end">ACTIONS</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var prop in proposals)
-                            {
-                                <tr class="border-secondary border-opacity-10">
-                                    <td><code class="text-info fw-bold font-monospace">@prop.SkillId</code></td>
-                                    <td class="text-light small font-monospace">@prop.Title</td>
-                                    <td class="text-muted small font-monospace">@prop.Rationale</td>
-                                    <td><span class="badge bg-dark border border-secondary border-opacity-50 text-muted font-monospace">@prop.Status</span></td>
-                                    <td class="text-end">
-                                        <div class="btn-group btn-group-sm">
-                                            <button type="button" class="btn btn-outline-success font-monospace py-0 px-2" @onclick="() => ApproveProposal(prop.Id)" disabled="@isProcessing" style="font-size: 0.75rem;">
-                                                <i class="bi bi-check-lg me-1"></i> Apply
-                                            </button>
-                                            <button type="button" class="btn btn-outline-danger font-monospace py-0 px-2" @onclick="() => RejectProposal(prop.Id)" disabled="@isProcessing" style="font-size: 0.75rem;">
-                                                <i class="bi bi-x-lg me-1"></i> Reject
-                                            </button>
-                                        </div>
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            }
-        </div>
-    }
 </div>
 
 @code {
     private HubConnection? hubConnection;
-    private List<SkillRegistryRecordDto> skills = new();
-    private List<SkillProposalRecordDto> proposals = new();
-    private string activeTab = "registered";
+    private SkillForgeStateDto? _state;
+    private SkillForgeItemDto? _selectedSkill;
+    private CompilationResultDto? _lastCompilation;
+    private string activeTab = "forge";
     private bool isLoading = true;
     private bool isProcessing = false;
-    private string errorMessage = string.Empty;
-    private string successMessage = string.Empty;
+    private string statusMessage = string.Empty;
 
     protected override async Task OnInitializedAsync()
     {
         await EnsureConnectedAsync();
-        await LoadSkills();
+        await LoadForgeState();
     }
 
     private async Task EnsureConnectedAsync()
@@ -182,7 +398,7 @@
             }
             catch (Exception ex)
             {
-                errorMessage = $"Connection error: {ex.Message}";
+                statusMessage = $"연결 알림: {ex.Message}";
             }
         }
     }
@@ -190,11 +406,10 @@
     private void SetActiveTab(string tab)
     {
         activeTab = tab;
-        errorMessage = string.Empty;
-        successMessage = string.Empty;
+        statusMessage = string.Empty;
     }
 
-    private async Task LoadSkills()
+    private async Task LoadForgeState()
     {
         await EnsureConnectedAsync();
         if (hubConnection is null || hubConnection.State != HubConnectionState.Connected)
@@ -204,20 +419,17 @@
         }
 
         isLoading = true;
-        errorMessage = string.Empty;
-
         try
         {
-            var state = await hubConnection.InvokeAsync<SkillControlPlaneState>("GetSkills");
-            if (state != null)
+            _state = await hubConnection.InvokeAsync<SkillForgeStateDto>("GetSkillForgeState");
+            if (_selectedSkill == null && _state?.Skills?.Any() == true)
             {
-                skills = state.Skills ?? new List<SkillRegistryRecordDto>();
-                proposals = state.Proposals ?? new List<SkillProposalRecordDto>();
+                _selectedSkill = _state.Skills.First();
             }
         }
         catch (Exception ex)
         {
-            errorMessage = $"Failed to fetch skills data: {ex.Message}";
+            statusMessage = $"스킬 데이터 로드 실패: {ex.Message}";
         }
         finally
         {
@@ -226,28 +438,168 @@
         }
     }
 
-    private async Task ApproveProposal(string proposalId)
+    private void SelectSkill(SkillForgeItemDto skill)
     {
-        await EnsureConnectedAsync();
+        _selectedSkill = skill;
+        _lastCompilation = null;
+    }
+
+    private void CreateNewSkill()
+    {
+        activeTab = "forge";
+        var draft = new SkillForgeItemDto
+        {
+            Id = "skill-draft-" + Guid.NewGuid().ToString("N")[..6],
+            Name = "new-custom-skill",
+            Description = "새로 정의된 에이전트 동적 스킬",
+            Scope = SkillScope.Local,
+            Kind = SkillFormatKind.Markdown,
+            FilePath = ".claude4net/skills/new-custom-skill/SKILL.md",
+            Content = @"# Custom Agent Skill
+
+## Overview
+새로운 스킬에 대한 동작 지침 및 프롬프트 가이드라인을 정의합니다.
+
+## Directives
+1. 스킬의 주요 실행 지침을 작성합니다.
+2. 예시 입력 및 기대 출력 형식을 기술합니다.
+",
+            BenchmarkScore = 95.0,
+            IsSelfEvolved = true,
+            IsActive = true
+        };
+
+        if (_state != null)
+        {
+            _state.Skills.Insert(0, draft);
+        }
+        _selectedSkill = draft;
+        _lastCompilation = null;
+        statusMessage = "✨ 새 스킬 작성을 시작합니다. 에디터에서 이름과 코드를 수정한 뒤 [즉시 핫리로딩]을 눌러주십시오.";
+        StateHasChanged();
+    }
+
+    private void OnNameChanged(ChangeEventArgs e)
+    {
+        if (_selectedSkill == null) return;
+        _selectedSkill.Name = e.Value?.ToString() ?? "";
+        UpdateFilePath();
+    }
+
+    private void OnScopeChanged(ChangeEventArgs e)
+    {
+        if (_selectedSkill == null) return;
+        if (Enum.TryParse<SkillScope>(e.Value?.ToString(), out var scope))
+        {
+            _selectedSkill.Scope = scope;
+            UpdateFilePath();
+        }
+    }
+
+    private void OnFormatKindChanged(ChangeEventArgs e)
+    {
+        if (_selectedSkill == null) return;
+        if (Enum.TryParse<SkillFormatKind>(e.Value?.ToString(), out var newKind))
+        {
+            _selectedSkill.Kind = newKind;
+            if (newKind == SkillFormatKind.RoslynCSharp && (_selectedSkill.Content.StartsWith("#") || string.IsNullOrWhiteSpace(_selectedSkill.Content)))
+            {
+                _selectedSkill.Content = @"using System;
+using System.Threading.Tasks;
+
+public class CustomDynamicTool
+{
+    public static string Execute(string input)
+    {
+        return ""[Dynamic Tool] Result: "" + input;
+    }
+}";
+            }
+            else if (newKind == SkillFormatKind.Markdown && _selectedSkill.Content.Contains("public class"))
+            {
+                _selectedSkill.Content = @"# Custom Skill Guideline
+
+## Overview
+스킬 실행 지침을 기술합니다.
+";
+            }
+            UpdateFilePath();
+            StateHasChanged();
+        }
+    }
+
+    private void UpdateFilePath()
+    {
+        if (_selectedSkill == null) return;
+        string ext = _selectedSkill.Kind == SkillFormatKind.RoslynCSharp ? "Tool.cs" : "SKILL.md";
+        _selectedSkill.FilePath = _selectedSkill.Scope == SkillScope.Local
+            ? $".claude4net/skills/{_selectedSkill.Name}/{ext}"
+            : $"~/.claude4net/skills/{_selectedSkill.Name}/{ext}";
+    }
+
+    private async Task CompileSkill()
+    {
+        if (_selectedSkill == null || hubConnection is null || hubConnection.State != HubConnectionState.Connected) return;
+
+        isProcessing = true;
+        try
+        {
+            _lastCompilation = await hubConnection.InvokeAsync<CompilationResultDto>("CompileCSharpSkill", _selectedSkill.Content);
+            statusMessage = _lastCompilation.Success ? "Roslyn 컴파일에 성공하였습니다!" : "Roslyn 컴파일 오류가 발견되었습니다.";
+        }
+        catch (Exception ex)
+        {
+            statusMessage = $"컴파일 실패: {ex.Message}";
+        }
+        finally
+        {
+            isProcessing = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task SaveAndHotReload()
+    {
+        if (_selectedSkill == null || hubConnection is null || hubConnection.State != HubConnectionState.Connected) return;
+
+        isProcessing = true;
+        try
+        {
+            bool ok = await hubConnection.InvokeAsync<bool>("SaveSkillForgeItem", _selectedSkill);
+            if (ok)
+            {
+                statusMessage = $"스킬 '{_selectedSkill.Name}'이(가) 성공적으로 핫리로딩되었습니다!";
+                await LoadForgeState();
+            }
+        }
+        catch (Exception ex)
+        {
+            statusMessage = $"저장 오류: {ex.Message}";
+        }
+        finally
+        {
+            isProcessing = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task PromoteProposal(string proposalId)
+    {
         if (hubConnection is null || hubConnection.State != HubConnectionState.Connected) return;
 
         isProcessing = true;
         try
         {
-            var res = await hubConnection.InvokeAsync<CommandResult>("ApproveSkillProposal", proposalId);
-            if (res != null && res.Success)
+            bool ok = await hubConnection.InvokeAsync<bool>("PromoteSkillOptProposal", proposalId);
+            if (ok)
             {
-                successMessage = $"Proposal {proposalId} applied successfully!";
-                await LoadSkills();
-            }
-            else
-            {
-                errorMessage = res?.Error ?? "Failed to apply proposal";
+                statusMessage = $"제안 '{proposalId}'이(가) 정식 스킬로 승격되어 핫로드되었습니다!";
+                await LoadForgeState();
             }
         }
         catch (Exception ex)
         {
-            errorMessage = $"Approval error: {ex.Message}";
+            statusMessage = $"승격 실패: {ex.Message}";
         }
         finally
         {
@@ -258,26 +610,21 @@
 
     private async Task RejectProposal(string proposalId)
     {
-        await EnsureConnectedAsync();
         if (hubConnection is null || hubConnection.State != HubConnectionState.Connected) return;
 
         isProcessing = true;
         try
         {
-            var res = await hubConnection.InvokeAsync<CommandResult>("RejectSkillProposal", proposalId, "Rejected by User");
-            if (res != null && res.Success)
+            bool ok = await hubConnection.InvokeAsync<bool>("RejectSkillOptProposal", proposalId);
+            if (ok)
             {
-                successMessage = $"Proposal {proposalId} rejected.";
-                await LoadSkills();
-            }
-            else
-            {
-                errorMessage = res?.Error ?? "Failed to reject proposal";
+                statusMessage = $"제안 '{proposalId}'이(가) 반려되었습니다.";
+                await LoadForgeState();
             }
         }
         catch (Exception ex)
         {
-            errorMessage = $"Rejection error: {ex.Message}";
+            statusMessage = $"반려 처리 오류: {ex.Message}";
         }
         finally
         {

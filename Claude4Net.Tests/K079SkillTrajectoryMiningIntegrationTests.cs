@@ -67,7 +67,12 @@ namespace Claude4Net.Tests
             var sessionId2 = "session-test-02";
 
             // 1. Seed Failure 1: In agent_trajectories
-            await PandasUniverseManager.Instance.ExecuteAsync(u =>
+            var ctx = new WorkspaceStateContext
+            {
+                WorkspaceRoot = _tempWorkspace,
+                SessionId = AppState.SessionId
+            };
+            await PandasUniverseManager.Instance.GetStore(ctx).ExecuteAsync(u =>
             {
                 var columns = new Dictionary<string, TeruTeruPandas.Core.Column.IColumn>
                 {

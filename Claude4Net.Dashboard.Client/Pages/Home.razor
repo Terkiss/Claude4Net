@@ -9,24 +9,32 @@
 <PageTitle>Claude4Net Control Center</PageTitle>
 
 <div class="container-fluid p-0">
-    <!-- Top Terukirdo Supreme Orchestrator Ribbon -->
-    <TerukirdoProtocolRibbon ProtocolVersion="v5.4" CurrentMode="Orchestrator" ActiveModel="Gemini-3.7-Flash" />
-
-    <!-- Top 4 KPI Metrics Row -->
+    <!-- Top 4 KPI Metrics Row (Mockup Pixel-Parity) -->
     <div class="row g-3 mb-4">
         <!-- 1. Active Agents -->
         <div class="col-12 col-sm-6 col-xl-3">
-            <div class="cyber-card p-3 h-100 position-relative overflow-hidden">
+            <div class="cyber-card p-3 h-100 position-relative overflow-hidden" style="background: rgba(13, 18, 31, 0.85); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px;">
                 <div class="d-flex justify-content-between align-items-start">
                     <div>
-                        <span class="text-muted small">Active Agents</span>
-                        <h3 class="fw-bold font-monospace text-light my-1">@_tick.ActiveAgentsCount Active</h3>
-                        <span class="small text-success font-monospace"><i class="bi bi-arrow-up-right me-1"></i>+4% <span class="text-muted">last 24h</span></span>
+                        <div class="d-flex align-items-center gap-1 mb-1">
+                            <span class="text-muted font-monospace small">Active Agents</span>
+                            <span class="text-secondary" style="font-size: 0.7rem;">•••</span>
+                        </div>
+                        <h2 class="fw-bold font-monospace text-light my-1" style="font-size: 1.85rem; letter-spacing: -0.5px;">@_tick.ActiveAgentsCount Active</h2>
+                        <div class="small font-monospace text-emerald" style="color: var(--neon-emerald); font-size: 0.78rem;">
+                            <i class="bi bi-arrow-up-right me-1"></i>+4% <span class="text-muted">last 24h</span>
+                        </div>
                     </div>
-                    <div style="width: 45px; height: 45px;">
-                        <svg viewBox="0 0 36 36" class="w-100 h-100">
-                            <path class="text-secondary" stroke-width="3.8" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" opacity="0.2" />
-                            <path class="text-info" stroke-dasharray="75, 100" stroke-width="3.8" stroke="currentColor" fill="none" stroke-linecap="round" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                    <div style="width: 80px; height: 42px;">
+                        <svg viewBox="0 0 100 40" class="w-100 h-100">
+                            <defs>
+                                <linearGradient id="waveGrad" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%" stop-color="#00f0ff" stop-opacity="0.35"/>
+                                    <stop offset="100%" stop-color="#00f0ff" stop-opacity="0.0"/>
+                                </linearGradient>
+                            </defs>
+                            <path d="M0,35 Q20,15 40,25 T80,10 T100,20 L100,40 L0,40 Z" fill="url(#waveGrad)"/>
+                            <path d="M0,35 Q20,15 40,25 T80,10 T100,20" fill="none" stroke="#00f0ff" stroke-width="2.2" stroke-linecap="round"/>
                         </svg>
                     </div>
                 </div>
@@ -35,17 +43,22 @@
 
         <!-- 2. Tokens Used -->
         <div class="col-12 col-sm-6 col-xl-3">
-            <div class="cyber-card p-3 h-100 position-relative overflow-hidden">
+            <div class="cyber-card p-3 h-100 position-relative overflow-hidden" style="background: rgba(13, 18, 31, 0.85); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px;">
                 <div class="d-flex justify-content-between align-items-start">
                     <div>
-                        <span class="text-muted small">Tokens Used</span>
-                        <h3 class="fw-bold font-monospace text-info my-1">@((_tick.TodayTotalTokens / 1_000_000.0).ToString("0.00"))M</h3>
-                        <div class="small text-muted font-monospace">@_tick.TodayTotalTokens.ToString("N0") <span class="text-secondary">/ 5,000,000</span></div>
+                        <div class="d-flex align-items-center gap-1 mb-1">
+                            <span class="text-muted font-monospace small">Tokens Used</span>
+                            <span class="text-secondary" style="font-size: 0.7rem;">•••</span>
+                        </div>
+                        <h2 class="fw-bold font-monospace text-light my-1" style="font-size: 1.85rem; letter-spacing: -0.5px;">@((_tick.TodayTotalTokens / 1_000_000.0).ToString("0.0"))M</h2>
+                        <div class="small text-muted font-monospace" style="font-size: 0.76rem;">
+                            <span class="text-light fw-bold">@((_tick.TodayTotalTokens / 1_000_000.0).ToString("0.0"))M</span> daily limit <span class="text-secondary">of 5M</span>
+                        </div>
                     </div>
-                    <div style="width: 65px; height: 35px;">
-                        <svg viewBox="0 0 100 40" class="w-100 h-100">
-                            <polyline points="0,35 15,28 30,32 45,18 60,25 75,12 90,18 100,5" fill="none" stroke="#00f0ff" stroke-width="2.5" stroke-linecap="round" />
-                        </svg>
+                    <div style="width: 80px; height: 35px;" class="d-flex align-items-center">
+                        <div class="w-100" style="height: 6px; background: rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden;">
+                            <div style="width: @(Math.Min(100, (_tick.TodayTotalTokens / 5_000_000.0) * 100))%; height: 100%; background: linear-gradient(90deg, #3b82f6, #00f0ff); border-radius: 4px; box-shadow: 0 0 8px #00f0ff;"></div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -53,19 +66,26 @@
 
         <!-- 3. Total Cost -->
         <div class="col-12 col-sm-6 col-xl-3">
-            <div class="cyber-card p-3 h-100 position-relative overflow-hidden">
+            <div class="cyber-card p-3 h-100 position-relative overflow-hidden" style="background: rgba(13, 18, 31, 0.85); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px;">
                 <div class="d-flex justify-content-between align-items-start">
                     <div>
-                        <span class="text-muted small">Total Cost</span>
-                        <h3 class="fw-bold font-monospace text-success my-1">$@_tick.TodayTotalCostUsd.ToString("F3")</h3>
-                        <span class="small text-muted">Daily Burn Rate: <span class="text-success font-monospace">Optimal</span></span>
+                        <div class="d-flex align-items-center gap-1 mb-1">
+                            <span class="text-muted font-monospace small">Total Cost</span>
+                            <span class="text-secondary" style="font-size: 0.7rem;">•••</span>
+                        </div>
+                        <h2 class="fw-bold font-monospace text-light my-1" style="font-size: 1.85rem; letter-spacing: -0.5px;">$@_tick.TodayTotalCostUsd.ToString("F2")</h2>
+                        <div class="small font-monospace" style="font-size: 0.76rem; color: #38bdf8;">
+                            <span class="pulse-dot me-1"></span> Live Rate: <span class="text-light">$0.003/min</span>
+                        </div>
                     </div>
-                    <div class="d-flex align-items-end gap-1" style="height: 35px;">
-                        <div style="width: 6px; height: 15px; background: #10b981; border-radius: 2px;"></div>
-                        <div style="width: 6px; height: 22px; background: #10b981; border-radius: 2px;"></div>
-                        <div style="width: 6px; height: 18px; background: #10b981; border-radius: 2px;"></div>
-                        <div style="width: 6px; height: 32px; background: #10b981; border-radius: 2px;"></div>
-                        <div style="width: 6px; height: 26px; background: #10b981; border-radius: 2px;"></div>
+                    <!-- Mini Vertical Bar Chart in Mockup -->
+                    <div class="d-flex align-items-end gap-1" style="height: 38px;">
+                        <div style="width: 7px; height: 14px; background: #2563eb; border-radius: 2px;"></div>
+                        <div style="width: 7px; height: 24px; background: #3b82f6; border-radius: 2px;"></div>
+                        <div style="width: 7px; height: 18px; background: #00f0ff; border-radius: 2px;"></div>
+                        <div style="width: 7px; height: 34px; background: #38bdf8; border-radius: 2px;"></div>
+                        <div style="width: 7px; height: 28px; background: #60a5fa; border-radius: 2px;"></div>
+                        <div style="width: 7px; height: 38px; background: #00f0ff; border-radius: 2px; box-shadow: 0 0 6px #00f0ff;"></div>
                     </div>
                 </div>
             </div>
@@ -73,16 +93,20 @@
 
         <!-- 4. Avg Latency -->
         <div class="col-12 col-sm-6 col-xl-3">
-            <div class="cyber-card p-3 h-100 position-relative overflow-hidden">
+            <div class="cyber-card p-3 h-100 position-relative overflow-hidden" style="background: rgba(13, 18, 31, 0.85); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px;">
                 <div class="d-flex justify-content-between align-items-start">
                     <div>
-                        <span class="text-muted small">Avg Latency</span>
-                        <h3 class="fw-bold font-monospace text-light my-1">@_tick.CurrentLatencyMs.ToString("0")ms</h3>
-                        <span class="badge bg-dark border border-secondary text-info font-monospace" style="font-size: 0.68rem;">Stability 99.8%</span>
+                        <div class="d-flex align-items-center gap-1 mb-1">
+                            <span class="text-muted font-monospace small">Avg Latency</span>
+                            <span class="text-secondary" style="font-size: 0.7rem;">•••</span>
+                        </div>
+                        <h2 class="fw-bold font-monospace text-light my-1" style="font-size: 1.85rem; letter-spacing: -0.5px;">@_tick.CurrentLatencyMs.ToString("0")ms</h2>
+                        <span class="badge bg-dark border border-secondary text-info font-monospace" style="font-size: 0.68rem; padding: 2px 6px;">Stability 99.8%</span>
                     </div>
-                    <div style="width: 65px; height: 35px;">
+                    <div style="width: 80px; height: 42px;">
                         <svg viewBox="0 0 100 40" class="w-100 h-100">
-                            <polyline points="0,20 20,22 40,18 60,25 80,19 100,20" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" />
+                            <polyline points="0,22 18,20 35,24 52,14 70,25 85,18 100,20" fill="none" stroke="#818cf8" stroke-width="2.2" stroke-linecap="round" />
+                            <circle cx="85" cy="18" r="3" fill="#818cf8" />
                         </svg>
                     </div>
                 </div>

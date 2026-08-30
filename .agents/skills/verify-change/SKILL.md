@@ -42,6 +42,7 @@ description: Add, update, or run project verification, including unit tests, UI 
 ## Decision Rules
 
 - 국소 동작은 집중 테스트를 우선한다.
+- **[Adversarial Multi-Model Verification Pattern]**: 복잡하거나 높은 보안 위험이 수반되는 아키텍처/경로 변경은 단일 모델의 맹점을 극복하기 위해 다자간 적대적 검증 파이프라인([Opus 4.6 거시 설계] ➔ [Sonnet 4.6 정밀 구현] ➔ [Gemini 3.1 Pro High 적대적 레드팀 침투 감사] ➔ [Gemini 3.7 Flash 최종 게이트])을 적극 활용한다.
 - shared logic, auth, data, payment, release, migration은 검증 범위를 넓힌다.
 - UI 변경은 visual verification 또는 `.agents/skills/design-ui/scripts/verify.ps1`을 고려한다.
 - release 변경은 `.agents/skills/prepare-release/scripts/verify.ps1`와 rollback 기준을 확인한다.

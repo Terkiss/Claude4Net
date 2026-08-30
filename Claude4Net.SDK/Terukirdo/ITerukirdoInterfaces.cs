@@ -73,4 +73,37 @@ namespace Claude4Net.SDK.Terukirdo
         public static PrimeDirectiveCheckResult Blocked(string reason) => new() { IsAllowed = false, ViolationReason = reason };
         public static PrimeDirectiveCheckResult RequiresApproval(string reason) => new() { IsAllowed = true, RequiresMasterApproval = true, ViolationReason = reason };
     }
+
+    /// <summary>
+    /// 프로토콜 버전 동적 해결 및 자동 승격 인터페이스
+    /// </summary>
+    public interface ITerukirdoProtocolResolver
+    {
+        /// <summary> 워크스페이스 및 전역 경로를 탐색하여 최고 버전의 테르키르도 프로토콜과 AGENTS.md를 해결 </summary>
+        ProtocolResolutionResult ResolveProtocol(string? workspaceRoot = null);
+    }
+
+    /// <summary>
+    /// 프로토콜 해결 결과 DTO
+    /// </summary>
+    public class ProtocolResolutionResult
+    {
+        /// <summary> 활성 프로토콜 버전 (예: v5.4, v5.5) </summary>
+        public string Version { get; set; } = "v5.4";
+
+        /// <summary> 프로토콜 출처 (내장 코어, 로컬 파일, 전역 파일 등) </summary>
+        public string Source { get; set; } = "Embedded Core";
+
+        /// <summary> 로드된 프로토콜 본문 텍스트 </summary>
+        public string ProtocolText { get; set; } = string.Empty;
+
+        /// <summary> 로드된 AGENTS.md 하네스 정책 텍스트 (존재 시) </summary>
+        public string? AgentsPolicyText { get; set; }
+
+        /// <summary> LLM 시스템 프롬프트에 즉시 주입 가능한 종합 프롬프트 섹션 </summary>
+        public string CombinedPromptSection { get; set; } = string.Empty;
+
+        /// <summary> 파일로부터 동적 승격되었는지 여부 </summary>
+        public bool IsElevatedFromFile { get; set; }
+    }
 }

@@ -107,7 +107,15 @@ namespace Claude4Net.Runtime
             bool isUnderSystemSkills = fullPath.Equals(systemSkillsDir, comparison) ||
                                        fullPath.StartsWith(systemSkillsDirWithSeparator, comparison);
 
-            if (!isAtRoot && !isInside && !isUnderSystemSkills)
+            string globalUserSkillsDir = Path.GetFullPath(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude4net", "skills"));
+            string globalUserSkillsDirWithSeparator = globalUserSkillsDir.EndsWith(Path.DirectorySeparatorChar)
+                ? globalUserSkillsDir
+                : globalUserSkillsDir + Path.DirectorySeparatorChar;
+
+            bool isUnderGlobalUserSkills = fullPath.Equals(globalUserSkillsDir, comparison) ||
+                                           fullPath.StartsWith(globalUserSkillsDirWithSeparator, comparison);
+
+            if (!isAtRoot && !isInside && !isUnderSystemSkills && !isUnderGlobalUserSkills)
             {
                 throw new UnauthorizedAccessException($"Path '{targetPath}' is outside safe boundaries.");
             }

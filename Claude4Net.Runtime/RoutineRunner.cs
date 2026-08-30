@@ -344,6 +344,13 @@ namespace Claude4Net.Runtime
             var type = assembly.GetType("Claude4Net.Commands.CommandRegistry")
                 ?? throw new InvalidOperationException("CommandRegistry class not found.");
 
+            var execMethod = type.GetMethod("ExecuteCommandAsync", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+            if (execMethod != null)
+            {
+                var task = execMethod.Invoke(null, new object[] { cmdName, arguments, sp }) as Task<string>;
+                if (task != null) return await task;
+            }
+
             var findCommandMethod = type.GetMethod("FindCommand", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
                 ?? throw new InvalidOperationException("FindCommand method not found.");
 

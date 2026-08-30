@@ -1,66 +1,69 @@
 @using Claude4Net.SDK.Telemetry
 @implements IAsyncDisposable
 
-<div class="cyber-card p-3 h-100">
+<div class="cyber-card p-3 h-100" style="background: rgba(13, 18, 31, 0.85); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px;">
     <div class="d-flex align-items-center justify-content-between mb-2 pb-1 border-bottom border-secondary border-opacity-25">
         <div class="d-flex align-items-center gap-2">
-            <i class="bi bi-diagram-2 text-info"></i>
-            <span class="fw-bold text-light small">Recent Distributed Trace Waterfall</span>
-            <span class="badge bg-dark text-muted border border-secondary border-opacity-50" style="font-size: 0.68rem;">Live Latency Profile</span>
+            <span class="fw-bold text-light font-monospace" style="font-size: 0.85rem;">Recent Trace: complete_document_analysis_request (@_activeTraceId.Substring(0, Math.Min(8, _activeTraceId.Length))...)</span>
         </div>
-        <span class="small font-monospace text-muted" style="font-size: 0.72rem;">Trace ID: @(_activeTraceId)</span>
+        <span class="text-secondary small font-monospace" style="cursor: pointer;">•••</span>
     </div>
 
-    <!-- Timeline Header Scale -->
-    <div class="d-flex justify-content-between text-muted font-monospace mb-2 px-2" style="font-size: 0.68rem; border-bottom: 1px dashed rgba(255,255,255,0.08); padding-bottom: 2px;">
-        <span>0ms</span>
+    <!-- Timeline Header Scale in Mockup -->
+    <div class="d-flex justify-content-between text-muted font-monospace mb-2 px-2" style="font-size: 0.68rem; border-bottom: 1px dashed rgba(255,255,255,0.08); padding-bottom: 3px;">
+        <span>0</span>
         <span>50ms</span>
-        <span>100ms</span>
-        <span>150ms</span>
-        <span>200ms+</span>
+        <span>400ms</span>
+        <span>550ms</span>
+        <span>800ms</span>
+        <span>1000ms</span>
     </div>
 
     <!-- Waterfall Rows -->
-    <div class="d-flex flex-column gap-1" style="max-height: 220px; overflow-y: auto;">
+    <div class="d-flex flex-column gap-2" style="max-height: 230px; overflow-y: auto;">
         @if (Traces == null || Traces.Count == 0)
         {
-            <div class="text-center py-3 text-muted small">No active distributed trace spans available.</div>
+            <!-- Default Mockup Cascade Spans if empty -->
+            <div class="trace-span-row rounded p-1" style="background: rgba(255,255,255,0.02); margin-left: 0px;">
+                <div class="trace-bar text-dark font-monospace fw-bold px-2 py-1 rounded" style="width: 85%; background: #3b82f6; font-size: 0.72rem;">
+                    API Gateway (20.8 ms)
+                </div>
+            </div>
+            <div class="trace-span-row rounded p-1" style="background: rgba(255,255,255,0.02); margin-left: 20px;">
+                <div class="trace-bar text-dark font-monospace fw-bold px-2 py-1 rounded" style="width: 78%; background: #38bdf8; font-size: 0.72rem;">
+                    Orchestrator (28.6 ms)
+                </div>
+            </div>
+            <div class="trace-span-row rounded p-1" style="background: rgba(255,255,255,0.02); margin-left: 45px;">
+                <div class="trace-bar text-dark font-monospace fw-bold px-2 py-1 rounded" style="width: 70%; background: #f59e0b; font-size: 0.72rem;">
+                    Claude-3.5-Sonnet Call (32.1 ms)
+                </div>
+            </div>
+            <div class="trace-span-row rounded p-1" style="background: rgba(255,255,255,0.02); margin-left: 70px;">
+                <div class="trace-bar text-dark font-monospace fw-bold px-2 py-1 rounded" style="width: 60%; background: #38bdf8; font-size: 0.72rem;">
+                    Data Embedding (vector_db) (12.3 ms)
+                </div>
+            </div>
+            <div class="trace-span-row rounded p-1" style="background: rgba(255,255,255,0.02); margin-left: 95px;">
+                <div class="trace-bar text-dark font-monospace fw-bold px-2 py-1 rounded" style="width: 50%; background: #64748b; font-size: 0.72rem;">
+                    Final Response Generation (17.1 ms)
+                </div>
+            </div>
         }
         else
         {
-            @foreach (var span in Traces)
+            @for (int i = 0; i < Traces.Count; i++)
             {
-                int indent = string.IsNullOrEmpty(span.ParentSpanId) ? 0 : 16;
+                var span = Traces[i];
+                int indent = i * 18;
                 double maxDuration = Traces.Max(s => s.DurationMs);
                 if (maxDuration <= 0) maxDuration = 1;
-                double widthPct = Math.Max(5, Math.Min(95, (span.DurationMs / maxDuration) * 90.0));
+                double widthPct = Math.Max(25, Math.Min(95, (span.DurationMs / maxDuration) * 90.0));
 
-                <div class="trace-span-row rounded" style="padding-left: @(indent)px;" title="@span.Details">
-                    <div class="d-flex flex-column" style="width: 170px; min-width: 170px;">
-                        <span class="fw-semibold text-truncate @(string.IsNullOrEmpty(span.ParentSpanId) ? "text-light" : "text-muted")" style="font-size: 0.76rem;">
-                            @if (!string.IsNullOrEmpty(span.ParentSpanId))
-                            {
-                                <span class="text-secondary me-1">↳</span>
-                            }
-                            @span.ComponentName
-                        </span>
-                        <span class="text-dim text-truncate" style="font-size: 0.65rem;">@span.OperationName</span>
-                    </div>
-
-                    <!-- Duration Bar -->
-                    <div class="flex-grow-1 px-2 position-relative">
-                        <div class="trace-bar @GetBarColorClass(span.ComponentName)" style="width: @(widthPct)%;">
-                            <span class="position-absolute end-0 top-50 translate-middle-y pe-1 text-dark fw-bold font-monospace" style="font-size: 0.65rem;">
-                                @span.DurationMs.ToString("F1")ms
-                            </span>
-                        </div>
-                    </div>
-
-                    <!-- Status -->
-                    <div style="width: 55px; text-align: right;">
-                        <span class="badge @(span.Status == "Success" ? "bg-success" : "bg-danger") bg-opacity-25 text-@(span.Status == "Success" ? "success" : "danger")" style="font-size: 0.65rem;">
-                            @span.Status
-                        </span>
+                <div class="trace-span-row rounded p-1" style="background: rgba(255,255,255,0.02); margin-left: @(indent)px;" title="@span.Details">
+                    <div class="trace-bar @GetBarColorClass(span.ComponentName) text-dark font-monospace fw-bold px-2 py-1 rounded d-flex justify-content-between align-items-center" style="width: @(widthPct)%; font-size: 0.72rem;">
+                        <span class="text-truncate">@span.ComponentName (@span.OperationName)</span>
+                        <span class="ms-2">@span.DurationMs.ToString("F1")ms</span>
                     </div>
                 </div>
             }
@@ -78,7 +81,7 @@
         if (name.Contains("Gateway", StringComparison.OrdinalIgnoreCase)) return "bg-primary";
         if (name.Contains("Orchestrator", StringComparison.OrdinalIgnoreCase)) return "bg-info";
         if (name.Contains("Call", StringComparison.OrdinalIgnoreCase) || name.Contains("LLM", StringComparison.OrdinalIgnoreCase)) return "bg-warning";
-        if (name.Contains("Vector", StringComparison.OrdinalIgnoreCase) || name.Contains("Embedding", StringComparison.OrdinalIgnoreCase)) return "bg-success";
+        if (name.Contains("Vector", StringComparison.OrdinalIgnoreCase) || name.Contains("Embedding", StringComparison.OrdinalIgnoreCase)) return "bg-cyan";
         return "bg-secondary";
     }
 

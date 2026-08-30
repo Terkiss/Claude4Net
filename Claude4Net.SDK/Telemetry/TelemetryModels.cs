@@ -90,4 +90,36 @@ namespace Claude4Net.SDK.Telemetry
         public string? DiffSummary { get; set; }
         public string Status { get; set; } = "Pending"; // "Pending", "Approved", "Rejected"
     }
+
+    /// <summary>
+    /// 멀티 에이전트 간트 차트 활동 스팬 DTO
+    /// </summary>
+    public class AgentActivitySpanDto
+    {
+        public string SpanId { get; set; } = Guid.NewGuid().ToString("N")[..8];
+        public string SessionId { get; set; } = string.Empty;
+        public string AgentRole { get; set; } = "AGY Worker"; // "Orchestrator", "Plan Planner", "AGY Worker", "First Reviewer", "Tech Expert", "Universal Final Controller"
+        public string TaskId { get; set; } = string.Empty;
+        public string Phase { get; set; } = "Implementation"; // "Planning", "Implementation", "Code Review", "Architecture Judge", "Final Control", "Verification"
+        public DateTime StartTime { get; set; } = DateTime.UtcNow;
+        public double StartOffsetMs { get; set; }
+        public double DurationMs { get; set; }
+        public double ProgressPct { get; set; } = 100.0; // 0.0 ~ 100.0%
+        public string Status { get; set; } = "Running"; // "Running", "Success", "Failed", "Rework", "Paused"
+        public string CurrentAction { get; set; } = string.Empty;
+        public string? Details { get; set; }
+    }
+
+    /// <summary>
+    /// 멀티 에이전트 간트 타임라인 전체 세션 뷰 DTO
+    /// </summary>
+    public class MultiAgentGanttTimelineDto
+    {
+        public string SessionId { get; set; } = string.Empty;
+        public string SessionTitle { get; set; } = string.Empty;
+        public DateTime SessionStartTime { get; set; } = DateTime.UtcNow;
+        public double TotalDurationMs { get; set; }
+        public string CurrentActiveAgent { get; set; } = "Orchestrator";
+        public List<AgentActivitySpanDto> Spans { get; set; } = new();
+    }
 }

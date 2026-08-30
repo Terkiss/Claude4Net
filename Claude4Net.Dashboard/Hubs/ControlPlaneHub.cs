@@ -4,7 +4,9 @@ using Claude4Net.Runtime;
 using Claude4Net.SDK;
 using Claude4Net.SDK.Events;
 using Claude4Net.SDK.Telemetry;
+using Claude4Net.SDK.Skills;
 using Claude4Net.Runtime.Telemetry;
+using Claude4Net.Runtime.Skills;
 using Claude4Net.Dashboard.Client.Models;
 using System.Threading.Tasks;
 using System.Collections.Generic;
@@ -1216,6 +1218,60 @@ public class ControlPlaneHub : Hub
             Claude4Net.Runtime.CliUserApprovalHandler.PendingApproval.TrySetResult("n");
         }
         return result;
+    }
+
+    public async Task<MultiAgentGanttTimelineDto> GetAgentGanttTimeline(string? sessionId = null)
+    {
+        var engine = TeruTeruPandasTelemetryEngine.Shared;
+        return await engine.GetSessionGanttTimelineAsync(sessionId);
+    }
+
+    public async Task<bool> PauseAgentTask(string taskId)
+    {
+        var engine = TeruTeruPandasTelemetryEngine.Shared;
+        return await engine.PauseAgentTaskAsync(taskId);
+    }
+
+    public async Task<bool> RetryAgentTask(string taskId)
+    {
+        var engine = TeruTeruPandasTelemetryEngine.Shared;
+        return await engine.RetryAgentTaskAsync(taskId);
+    }
+
+    public async Task<bool> CancelAgentTask(string taskId)
+    {
+        var engine = TeruTeruPandasTelemetryEngine.Shared;
+        return await engine.CancelAgentTaskAsync(taskId);
+    }
+
+    public async Task<SkillForgeStateDto> GetSkillForgeState()
+    {
+        var forge = SkillForgeEngine.Shared;
+        return await forge.GetStateAsync();
+    }
+
+    public async Task<CompilationResultDto> CompileCSharpSkill(string sourceCode)
+    {
+        var forge = SkillForgeEngine.Shared;
+        return await forge.CompileCSharpSkillAsync(sourceCode);
+    }
+
+    public async Task<bool> SaveSkillForgeItem(SkillForgeItemDto skill)
+    {
+        var forge = SkillForgeEngine.Shared;
+        return await forge.SaveSkillAsync(skill);
+    }
+
+    public async Task<bool> PromoteSkillOptProposal(string proposalId)
+    {
+        var forge = SkillForgeEngine.Shared;
+        return await forge.PromoteProposalAsync(proposalId);
+    }
+
+    public async Task<bool> RejectSkillOptProposal(string proposalId)
+    {
+        var forge = SkillForgeEngine.Shared;
+        return await forge.RejectProposalAsync(proposalId);
     }
 }
 

@@ -6,14 +6,14 @@
 
 <p align="center">
   <strong>Next-Generation .NET 10 Autonomous AI Agent Runtime & Multi-Brain Orchestration Platform</strong><br>
-  <em>Deterministic Tool Execution • Zero Data Egress Safety Guardrails • Universal OpenAI API Hub • Real-Time Blazor Control Plane</em>
+  <em>Deterministic Tool Execution • Zero Data Egress Safety Guardrails • Universal OpenAI API Hub • Real-Time Blazor Control Plane • Dynamic Roslyn Skill Forge</em>
 </p>
 
 <p align="center">
   <a href="https://dotnet.microsoft.com/download"><img src="https://img.shields.io/badge/.NET-10.0-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" alt=".NET 10"></a>
   <a href="https://learn.microsoft.com/en-us/dotnet/csharp/"><img src="https://img.shields.io/badge/C%23-13.0-239120?style=for-the-badge&logo=csharp&logoColor=white" alt="C# 13"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge" alt="License: MIT"></a>
-  <a href="https://github.com/Terkiss/Claude4Net/actions"><img src="https://img.shields.io/badge/Tests-1012%20Passed%20(100%25)-brightgreen?style=for-the-badge&logo=githubactions&logoColor=white" alt="Tests"></a>
+  <a href="https://github.com/Terkiss/Claude4Net/actions"><img src="https://img.shields.io/badge/Tests-1048%20Passed%20(100%25)-brightgreen?style=for-the-badge&logo=githubactions&logoColor=white" alt="Tests"></a>
   <a href="https://modelcontextprotocol.io/"><img src="https://img.shields.io/badge/MCP-Native%20Stdio-orange?style=for-the-badge" alt="MCP Ready"></a>
   <a href="https://openai.com/"><img src="https://img.shields.io/badge/OpenAI%20API-Compatible%20Hub-412991?style=for-the-badge&logo=openai&logoColor=white" alt="OpenAI API Compatible"></a>
   <a href="https://alibabacloud.com/"><img src="https://img.shields.io/badge/Alibaba%20Coding%20Plan-Ready-FF6A00?style=for-the-badge&logo=alibabacloud&logoColor=white" alt="Alibaba Ready"></a>
@@ -29,7 +29,7 @@
 
 ## 🌟 Why Claude4Net? (The Ultimate Value Proposition)
 
-In a crowded ecosystem of AI tools and agent frameworks, **Claude4Net** is not just another LLM wrapper. It is an engineering powerhouse designed from the ground up for **extreme performance, uncompromising safety, and universal developer workflow compatibility**.
+In a crowded ecosystem of AI tools and agent frameworks, **Claude4Net** is not just another LLM wrapper. It is an engineering powerhouse designed from the ground up for **extreme performance, uncompromising safety, dynamic tool compilation, and universal developer workflow compatibility**.
 
 ```mermaid
 mindmap
@@ -46,18 +46,22 @@ mindmap
       Alibaba Coding Plan Native Support
       Claude 3.7 / Gemini 3.7 / GLM-5.2
       100% Offline Air-Gapped Ollama
+    🛠️ Dynamic Skill Forge & Roslyn Synthesizer
+      In-Memory C# Roslyn Compilation
+      Strict 5-Layer Path Traversal Defense
+      Self-Evolution & Trajectory Mining
     🖥️ Dual-Surface Interface
       Lumen Split-Pane TUI (Default)
       Cybernetic Web Dashboard :5000
       90-Day Heatmap & Trace Waterfalls
-    👑 Terukirdo Orchestrator v5.4
+    👑 Terukirdo Protocol v5.4 & Multi-Agent Conference
       Adaptive Risk Tiers (Tier 0~3)
+      Structured Multi-Model Roundtable Debate
       Ralph Multi-Agent Autonomous Loop
-      Default-Fail Automated Test Verification
     🛡️ Enterprise Security & Determinism
       SourceGuard Credential Redaction
-      Sandbox Path Traversal Confinement
-      1,012 / 1,012 Tests 100% Passed
+      Harness vs Runtime Domain Isolation
+      1,048 / 1,048 Tests 100% Passed
 ```
 
 ### 1. 🚀 Blazing Fast .NET 10 Native Performance (Zero Python Overhead)
@@ -73,19 +77,24 @@ mindmap
 * **Official Alibaba Coding Plan Integration**: Full native support for Alibaba Cloud Token Plan models (`qwen3.8-max`, `qwen3.7-plus`, `qwen3.6-flash`, `wan2.7-image`, `happyhorse-1.1`, `deepseek-v4-pro`, `glm-5.2`).
 * **Zero Vendor Lock-In**: Seamlessly hot-swap across Anthropic Claude 3.7 Sonnet Thinking, Google Gemini 3.7 Pro, Zhipu GLM-5.2, and local offline Ollama models with a single `/model` command.
 
-### 4. 🖥️ Dual-Surface Interface: Lumen TUI + Web Telemetry Dashboard (`:5000`)
-* **Lumen Interactive TUI (Default)**: Frame-buffered split-pane view separating live chat history and multi-line prompt editing, real-time AI Thought cells, and inline approval dialogs.
-* **TeruTeruPandas Real-Time Web Control Plane**: 90-day GitHub-style token activity heatmaps, 24-hour hourly token drill-downs, distributed trace waterfalls, and live web approval queues.
+### 4. 🛠️ Dynamic Roslyn Skill Forge & Self-Evolution (`/skills`)
+* **In-Memory C# Roslyn Compilation**: Synthesize, test, and hot-reload dynamic C# tools and Markdown agent skills directly at runtime with zero restart.
+* **5-Layer Path Traversal Sanitization**: Whitelist regex `^[a-zA-Z0-9_-]+$`, OS-agnostic Tilde (`~`) expansion to `UserProfile`, `Path.GetFullPath` canonicalization, base path containment verification (`StartsWith`), and dangerous executable extension blocking (`.exe`, `.dll`, `.bat`, `.cmd`, `.sh`).
+* **Harness vs Runtime Domain Boundary Isolation**: Absolute separation between the developer meta-harness (`.agents/`) and the application runtime data directory (`.claude4net/skills/`).
 
-### 5. 👑 Terukirdo Protocol v5.4 & Ralph Autonomous Agent Loop
+### 5. 🖥️ Dual-Surface Interface: Lumen TUI + Web Telemetry Dashboard (`:5000`)
+* **Lumen Interactive TUI (Default)**: Frame-buffered split-pane view separating live chat history and multi-line prompt editing, real-time AI Thought cells, and inline approval dialogs.
+* **TeruTeruPandas Real-Time Web Control Plane**: 90-day GitHub-style token activity heatmaps, 24-hour hourly token drill-downs, distributed trace waterfalls, and live two-way web approval queues.
+
+### 6. 👑 Terukirdo Protocol v5.4 & Multi-Agent Conference Skill
+* **Multi-Agent Conference & Roundtable (`multi-agent-conference`)**: Structured 5-stage collaborative meetings (Opus 4.6 Macro Architecture ➔ Sonnet 4.6 Surgical Implementation ➔ Gemini 3.1 Pro High Adversarial Red Teaming ➔ Gemini 3.7 Flash Universal Gatekeeper) to resolve complex architectural trade-offs into formal ADRs.
 * **Adaptive Risk Tiers (Tier 0 ~ Tier 3)**: Dynamically routes tasks through Companion (Tier 0), First Reviewer, Tech Expert, and Final Approach Control (Tier 2~3) based on risk factors.
 * **Default-Fail Automated Test Verification (`!verify`)**: Automatically runs non-destructive builds and unit test suites before any code change is accepted.
-* **SeedSpec Requirement Management (`!spec`)**: Formalizes acceptance criteria and blocking questions into enforceable machine-readable contracts.
 
-### 6. 🛡️ Enterprise-Grade Security & 1,012 Tests 100% Pass
+### 7. 🛡️ Enterprise-Grade Security & 1,048 Tests 100% Pass
 * **SourceGuard & Sandboxed Path Confinement**: Automatic API key and token masking in logs, strict workspace boundary enforcement, and destructive command interception.
 * **Dry-Run Simulation Mode (`/plan`)**: Previews and simulates file modifications before applying them to disk.
-* **Proven Production Reliability**: Verified with **1,012 / 1,012 passing automated test cases** (0 failures, 0 regressions).
+* **Proven Production Reliability**: Verified with **1,048 / 1,048 passing automated test cases** (0 failures, 0 regressions).
 
 ---
 
@@ -106,6 +115,8 @@ From 100% offline local LLMs to top-tier cloud reasoning models (Gemini 3.7 Thin
 | :--- | :--- | :--- |
 | 🌐 **Universal OpenAI API Bridge** | Standard OpenAI REST endpoints (`:7836`) for OpenCode, Hermes, Cursor, Roo Code | Harness Thinking models in any IDE instantly |
 | 🧠 **Alibaba & Multi-Provider Matrix** | Alibaba Coding Plan (Qwen 3.8/Wan/HappyHorse), Claude, Gemini, GLM, Ollama | Instant hot-swapping via `/model` and `/login` |
+| 🛠️ **Dynamic Skill Forge & Roslyn** | In-memory C# tool synthesis, 5-layer path sanitization, and web management (`:5000/skills`) | Extensible dynamic capabilities with zero server restart |
+| 🏛️ **Multi-Agent Conference** | 5-stage multi-model debate roundtable (Opus, Sonnet, Gemini Pro, Flash) | Zero-defect architectural synthesis & formal ADR generation |
 | 🎯 **Autonomous Goal Loop** | Goal-driven autonomous execution loop (`!goal`, `!coordinate`) with adaptive remediation | Unattended multi-step development & automated verification |
 | 🛡️ **Defensive Guardrails** | Strict path confinement, destructive command interceptors, SourceGuard masking | Enterprise data integrity & zero accidental data loss |
 | 🔌 **Native Protocols** | Stdio MCP (Model Context Protocol) & LSP (Language Server Protocol) | Standardized tool ecosystem & rich code intelligence |
@@ -136,6 +147,7 @@ flowchart TB
         AUTH_GATE["🔐 Bearer & API Key Security Gateway"]
         STREAM_ENG["⚡ Chunked SSE & Stdin Stream Pipeline"]
         AGENT_LOOP["🔄 AgentLoop (Autonomous Engine)"]
+        SKILL_FORGE["🛠️ SkillForgeEngine & Roslyn Compiler"]
         APPROVAL["🛡️ Path Confinement & Approval Guardrail"]
         EVENT_STORE["💾 CQRS EventStore & Telemetry"]
     end
@@ -156,6 +168,7 @@ flowchart TB
         SHELL["⚡ Shell Execution (Bash / PowerShell)"]
         MCP_STDIO["🔌 Stdio MCP Client"]
         LSP_CLIENT["🔎 Language Server LSP Client"]
+        SKILL_STORAGE["📂 .claude4net/skills/ (Local & Global)"]
     end
 
     Client_Layer --> API_ROUTER
@@ -164,9 +177,11 @@ flowchart TB
     AUTH_GATE --> STREAM_ENG
     STREAM_ENG --> PROV_REG
     CLI_TUI --> AGENT_LOOP
+    BLAZOR_DASH --> SKILL_FORGE
     AGENT_LOOP --> APPROVAL
     AGENT_LOOP --> PROV_REG
     AGENT_LOOP --> TOOL_ORCH
+    AGENT_LOOP --> SKILL_FORGE
     AGENT_LOOP --> EVENT_STORE
 
     PROV_REG --> ALIBABA_PLAN
@@ -180,6 +195,56 @@ flowchart TB
     TOOL_ORCH --> SHELL
     TOOL_ORCH --> MCP_STDIO
     TOOL_ORCH --> LSP_CLIENT
+    SKILL_FORGE --> SKILL_STORAGE
+```
+
+---
+
+## 🛠️ Dynamic Roslyn Skill Forge & Domain Isolation Architecture
+
+Claude4Net enforces **strict domain boundary isolation** between the meta-developer harness and the actual application runtime storage:
+
+```text
+├── [Developer Meta-Harness] (Antigravity CLI / Terukirdo Only)
+│   ├── .agents/skills/              <-- Orchestrator Harness Meta-Skills
+│   └── .agents/rules/               <-- Safety & Protocol Rules
+│
+└── [Claude4Net Runtime Storage] (Application Runtime Only)
+    ├── <Workspace>/.claude4net/skills/   <-- Local Workspace Dynamic Skills
+    ├── ~/.claude4net/skills/             <-- Machine Global Dynamic Skills
+    └── <Workspace>/.claude4net/state/    <-- Session Database & Telemetry
+```
+
+### 5-Layer Defensive Path Validation (`Claude4NetPathValidator`)
+1. **Strict Regex Whitelist**: `^[a-zA-Z0-9_-]+$` (Blocks whitespace, punctuation, and `../` sequences).
+2. **OS-Agnostic Tilde Expansion**: Resolves `~` to `Environment.SpecialFolder.UserProfile`.
+3. **Canonicalization**: Full path resolution via `Path.GetFullPath`.
+4. **Base Boundary Containment**: Enforces `combinedPath.StartsWith(basePathWithSeparator)`.
+5. **Dangerous Extension Blacklist**: Blocks `.exe`, `.dll`, `.bat`, `.cmd`, `.sh`.
+
+---
+
+## 🏛️ Multi-Agent Conference Protocol (`multi-agent-conference`)
+
+When solving complex design trade-offs, Claude4Net orchestrates a structured 5-stage roundtable conference across specialized model personas:
+
+```text
+[Stage 1: Agenda Framing]
+       │
+       ▼
+[Stage 2: Independent Proposals (Round 1)]
+       │ (Opus 4.6 Macro Architect + Sonnet 4.6 Implementer)
+       ▼
+[Stage 3: Cross-Critique & Red Teaming (Round 2)]
+       │ (Gemini 3.1 Pro High Adversarial Penetration Audit)
+       ▼
+[Stage 4: Consensus Synthesis & ADR (Round 3)]
+       │ (Terukirdo Moderator drafts unified Architecture Decision Record)
+       ▼
+[Stage 5: Master Review & Actionable Handoff]
+       │ (Gemini 3.7 Flash Universal Gatekeeper verification -> Master approval)
+       ▼
+[Execution via implement-feature]
 ```
 
 ---
@@ -192,7 +257,7 @@ flowchart TB
 
 Claude4Net delivers both a modern terminal user interface and an interactive web control plane:
 * **Lumen Interactive TUI (Default Mode)**: Split-screen chat surface, multiline prompt composer, keyboard navigation (`ESC`, `Ctrl+L`, `Ctrl+C`, `PgUp/PgDn`), and real-time reasoning Thought cells.
-* **Blazor Web Dashboard (`:5000`)**: 90-day contribution heatmap, 24-hour hourly token drill-down, distributed trace waterfalls, and live security approval queues.
+* **Blazor Web Dashboard (`:5000`)**: Dynamic Skill Forge (`/skills`), 90-day contribution heatmap, 24-hour hourly token drill-down, distributed trace waterfalls, and live two-way security approval queues (`/approvals`).
 
 ---
 
@@ -225,7 +290,7 @@ cd Claude4Net
 # 2. Build solution
 dotnet build Claude4Net.slnx -c Release
 
-# 3. Run full test suite (1,012 / 1,012 passed)
+# 3. Run full test suite (1,048 / 1,048 passed)
 dotnet test
 ```
 
@@ -238,10 +303,11 @@ dotnet test
 dotnet run --project Claude4Net.Cli
 ```
 
-### Mode B: Legacy Classic CLI Mode (Automation / CI)
+### Mode B: Launch Web Control Plane Dashboard
 ```bash
-dotnet run --project Claude4Net.Cli -- --legacy-cli
+dotnet run --project Claude4Net.Dashboard
 ```
+> Open [http://localhost:5000](http://localhost:5000) in your browser.
 
 ### Mode C: Launch OpenAI-Compatible API Server
 ```bash
@@ -309,7 +375,7 @@ Claude4Net provides intuitive Slash (`/`) and Bang (`!`) commands:
 | `/coordinate` | Orchestrate tasks through Planning -> Execution -> Verification | `/coordinate list` |
 | `/verify` | Run default-fail verification check on code & tests | `/verify` |
 | `/spec` | Manage SeedSpec requirements and acceptance criteria | `/spec show` |
-| `/skill` | Manage skills and evolution proposals | `/skill analyze` |
+| `/skill` | Manage skills, Roslyn tool synthesis, and proposals | `/skill analyze` |
 | `/maid`, `/terukirdo` | 1st Class Maid Orchestrator Terukirdo control | `/maid status` |
 | `/yolo` | Toggle ROOT YOLO permission mode | `/yolo` |
 | `/clear` | Clear terminal console screen | `/clear` |
@@ -322,7 +388,7 @@ Claude4Net provides intuitive Slash (`/`) and Bang (`!`) commands:
 Claude4Net is built under strict enterprise quality verification:
 
 * **Build Integrity**: .NET 10 Release build with `0 Errors, 0 Warnings`.
-* **Unit & Integration Suite**: **1,012 / 1,012 Tests 100% Pass** (0 regressions).
+* **Unit & Integration Suite**: **1,048 / 1,048 Tests 100% Pass** (0 regressions, 0 skips).
 * **Black-Box SDK Verification**: Full compliance verified with official OpenAI .NET, Python, and Node.js SDKs.
 * **Security Guardrails**: Strict path-traversal prevention, SSRF filtering, and plaintext egress blocks.
 

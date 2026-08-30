@@ -1,0 +1,95 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Channels;
+using System.Threading.Tasks;
+using Claude4Net.SDK.Actors;
+
+namespace Claude4Net.Runtime.Actors
+{
+    /// <summary>
+    /// 독립된 컨텍스트와 인메모리 메시징 채널을 보유한 개별 서브에이전트 액터 인스턴스입니다.
+    /// </summary>
+    public class SubagentActor
+    {
+        private readonly SubagentActorDescriptor _descriptor;
+        private readonly Channel<SubagentMessage> _inbox = Channel.CreateUnbounded<SubagentMessage>();
+        private readonly CancellationTokenSource _cts = new();
+        private SubagentState _state = SubagentState.Idle;
+
+        public string Id => _descriptor.Id;
+        public string Name => _descriptor.Name;
+        public string Role => _descriptor.Role;
+        public SubagentState State => _state;
+        public SubagentActorDescriptor Descriptor => _descriptor;
+
+        public SubagentActor(SubagentActorDescriptor descriptor)
+        {
+            _descriptor = descriptor ?? throw new ArgumentNullException(nameof(descriptor));
+        }
+
+        public async Task SendMessageAsync(SubagentMessage message, CancellationToken ct = default)
+        {
+            await _inbox.Writer.WriteAsync(message, ct);
+        }
+
+        public async Task<SubagentTaskResult> ExecuteTaskAsync(string taskPrompt, Func<SubagentActor, string, CancellationToken, Task<SubagentTaskResult>> runner, CancellationToken ct = default)
+        {
+            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token, ct);
+            _state = SubagentState.Running;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+
+            try
+            {
+                var result = await runner(this, taskPrompt, linkedCts.Token);
+                sw.Stop();
+                result.Duration = sw.Elapsed;
+                result.SubagentId = Id;
+                _state = result.IsSuccess ? SubagentState.Completed : SubagentState.Failed;
+                return result;
+            }
+            catch (OperationCanceledException)
+            {
+                sw.Stop();
+                _state = SubagentState.Cancelled;
+                return new SubagentTaskResult
+                {
+                    SubagentId = Id,
+                    IsSuccess = false,
+                    ErrorMessage = "Task was cancelled.",
+                    Duration = sw.Elapsed
+                };
+            }
+            catch (Exception ex)
+            {
+                sw.Stop();
+                _state = SubagentState.Failed;
+                return new SubagentTaskResult
+                {
+                    SubagentId = Id,
+                    IsSuccess = false,
+                    ErrorMessage = ex.Message,
+                    Duration = sw.Elapsed
+                };
+            }
+        }
+
+        public async Task<SubagentMessage?> ReadNextMessageAsync(CancellationToken ct = default)
+        {
+            if (await _inbox.Reader.WaitToReadAsync(ct))
+            {
+                if (_inbox.Reader.TryRead(out var msg))
+                {
+                    return msg;
+                }
+            }
+            return null;
+        }
+
+        public void Cancel()
+        {
+            _cts.Cancel();
+            _state = SubagentState.Cancelled;
+        }
+    }
+}

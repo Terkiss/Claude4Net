@@ -247,5 +247,31 @@ namespace Claude4Net.Tests
 
             Assert.Equal(1, broker.PendingCount);
         }
+
+        [Fact]
+        public void BuildInitialPrompt_CreatesTurn1KickoffPrompt()
+        {
+            var goal = GoalDispatcher.Activate("Create cybernetic unit tests", maxTurns: 10);
+            string prompt = GoalDispatcher.BuildInitialPrompt(goal);
+
+            Assert.Equal(1, goal.TurnCount);
+            Assert.Contains("AUTONOMOUS GOAL START", prompt);
+            Assert.Contains("Create cybernetic unit tests", prompt);
+            Assert.Contains("턴: 1/10", prompt);
+            Assert.Contains("[GOAL_COMPLETED]", prompt);
+            Assert.Contains("[GOAL_BLOCKED]", prompt);
+        }
+
+        [Fact]
+        public void BuildContinuationPrompt_CreatesNextTurnPrompt()
+        {
+            var goal = GoalDispatcher.Activate("Build telemetry pipeline", maxTurns: 5);
+            goal.TurnCount = 2;
+            string prompt = GoalDispatcher.BuildContinuationPrompt(goal);
+
+            Assert.Contains("AUTONOMOUS CONTINUATION", prompt);
+            Assert.Contains("Build telemetry pipeline", prompt);
+            Assert.Contains("턴: 3/5", prompt);
+        }
     }
 }

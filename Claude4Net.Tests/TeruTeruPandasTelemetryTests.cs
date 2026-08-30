@@ -127,6 +127,59 @@ namespace Claude4Net.Tests
             Assert.NotNull(tick);
             Assert.True(tick.TodayTotalTokens > 0);
             Assert.True(tick.TodayTotalCostUsd > 0);
+
+            var timeline = await hub.GetAgentGanttTimeline();
+            Assert.NotNull(timeline);
+            Assert.NotEmpty(timeline.Spans);
+            Assert.Equal("Universal Final Controller", timeline.CurrentActiveAgent);
+
+            bool paused = await hub.PauseAgentTask("task-impl-01");
+            Assert.True(paused);
+
+            bool retried = await hub.RetryAgentTask("task-impl-01");
+            Assert.True(retried);
+
+            bool canceled = await hub.CancelAgentTask("task-impl-01");
+            Assert.True(canceled);
+        }
+
+        [Fact]
+        public async Task TelemetryEngine_Manages_AgentActivity_Gantt_Spans()
+        {
+            var engine = new TeruTeruPandasTelemetryEngine();
+
+            var customSpan = new AgentActivitySpanDto
+            {
+                SpanId = "test-span-99",
+                SessionId = "custom-session-42",
+                AgentRole = "AGY Worker",
+                TaskId = "task-custom-42",
+                Phase = "Implementation",
+                DurationMs = 12000,
+                Status = "Running",
+                CurrentAction = "Refactoring Gantt View"
+            };
+
+            await engine.RecordAgentActivityAsync(customSpan);
+
+            var timeline = await engine.GetSessionGanttTimelineAsync("custom-session-42");
+            Assert.NotNull(timeline);
+            Assert.Single(timeline.Spans);
+            Assert.Equal("task-custom-42", timeline.Spans[0].TaskId);
+            Assert.Equal("AGY Worker", timeline.Spans[0].AgentRole);
+
+            // Test Pause
+            await engine.PauseAgentTaskAsync("task-custom-42");
+            Assert.Equal("Paused", timeline.Spans[0].Status);
+
+            // Test Retry (Rework)
+            await engine.RetryAgentTaskAsync("task-custom-42");
+            Assert.Equal("Rework", timeline.Spans[0].Status);
+            Assert.Equal(10.0, timeline.Spans[0].ProgressPct);
+
+            // Test Cancel
+            await engine.CancelAgentTaskAsync("task-custom-42");
+            Assert.Equal("Failed", timeline.Spans[0].Status);
         }
     }
 }

@@ -6,14 +6,14 @@
 
 <p align="center">
   <strong>차세대 .NET 10 고성능 자율 AI 에이전트 런타임 & 멀티 브레인 오케스트레이션 플랫폼</strong><br>
-  <em>결정론적 도구 실행 • 제로-데이터 유출 가드레일 • 범용 OpenAI API 브릿지 • 실시간 Blazor 관측 제어 패널</em>
+  <em>결정론적 도구 실행 • 제로-데이터 유출 가드레일 • 범용 OpenAI API 브릿지 • 실시간 Blazor 관측 제어 패널 • 동적 Roslyn 스킬 포지</em>
 </p>
 
 <p align="center">
   <a href="https://dotnet.microsoft.com/download"><img src="https://img.shields.io/badge/.NET-10.0-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" alt=".NET 10"></a>
   <a href="https://learn.microsoft.com/en-us/dotnet/csharp/"><img src="https://img.shields.io/badge/C%23-13.0-239120?style=for-the-badge&logo=csharp&logoColor=white" alt="C# 13"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge" alt="License: MIT"></a>
-  <a href="https://github.com/Terkiss/Claude4Net/actions"><img src="https://img.shields.io/badge/Tests-1012%20Passed%20(100%25)-brightgreen?style=for-the-badge&logo=githubactions&logoColor=white" alt="Tests"></a>
+  <a href="https://github.com/Terkiss/Claude4Net/actions"><img src="https://img.shields.io/badge/Tests-1048%20Passed%20(100%25)-brightgreen?style=for-the-badge&logo=githubactions&logoColor=white" alt="Tests"></a>
   <a href="https://modelcontextprotocol.io/"><img src="https://img.shields.io/badge/MCP-Native%20Stdio-orange?style=for-the-badge" alt="MCP Ready"></a>
   <a href="https://openai.com/"><img src="https://img.shields.io/badge/OpenAI%20API-Compatible%20Hub-412991?style=for-the-badge&logo=openai&logoColor=white" alt="OpenAI API Compatible"></a>
   <a href="https://alibabacloud.com/"><img src="https://img.shields.io/badge/Alibaba%20Coding%20Plan-Ready-FF6A00?style=for-the-badge&logo=alibabacloud&logoColor=white" alt="Alibaba Ready"></a>
@@ -29,7 +29,7 @@
 
 ## 🌟 왜 Claude4Net을 반드시 사용해야 하는가? (Why Claude4Net?)
 
-수많은 AI 도구와 에이전트 프레임워크가 쏟아지는 현재, **Claude4Net**은 단순한 또 하나의 LLM 래퍼가 아닌 **압도적인 성능, 무결점 보안, 범용 호환성**을 갖춘 차세대 엔지니어링 플랫폼입니다.
+수많은 AI 도구와 에이전트 프레임워크가 쏟아지는 현재, **Claude4Net**은 단순한 또 하나의 LLM 래퍼가 아닌 **압도적인 성능, 무결점 보안, 동적 도구 합성, 범용 호환성**을 갖춘 차세대 엔지니어링 플랫폼입니다.
 
 ```mermaid
 mindmap
@@ -46,18 +46,22 @@ mindmap
       알리바바 코딩 플랜 완벽 지원
       Claude 3.7 / Gemini 3.7 / GLM-5.2
       100% 오프라인 Ollama
+    🛠️ 동적 스킬 포지 & Roslyn 합성기
+      메모리 내 C# Roslyn 실시간 컴파일
+      엄격한 5계층 경로 트래버설 방어
+      자기진화 및 궤적 마이닝
     🖥️ 듀얼 인터페이스 혁신
       Lumen 프레임버퍼 TUI
       사이버네틱 웹 대시보드 :5000
       90일 잔디 & 분산 추적
-    👑 테르키르도 오케스트레이터
+    👑 테르키르도 프로토콜 & 다자간 회의
       위험도별 Tier 0~3 라우팅
+      구조화된 5단계 원탁회의 스킬
       Ralph Multi-Agent 협업 루프
-      Default-Fail 자동 검증 게이트
     🛡️ 엔터프라이즈 보안 & 무결성
       SourceGuard 민감정보 마스킹
-      샌드박스 경로 이탈 원천 차단
-      1,012개 전수 테스트 100% 통과
+      하네스 vs 런타임 도메인 완전 격리
+      1,048개 전수 테스트 100% 통과
 ```
 
 ### 1. 🚀 파이썬 오버헤드가 전혀 없는 극강의 .NET 10 네이티브 성능
@@ -73,19 +77,24 @@ mindmap
 * **2026 최신 Alibaba Coding Plan 공식 지원**: `qwen3.8-max`, `qwen3.7-plus`, `qwen3.6-flash`, `wan2.7-image`, `happyhorse-1.1`, `deepseek-v4-pro`, `glm-5.2` 등 알리바바 토큰 플랜 모델을 기본 탑재했습니다.
 * **벤더 락인 제로(No Vendor Lock-In)**: Anthropic Claude 3.7 Sonnet Thinking, Google Gemini 3.7 Pro, Zhipu GLM-5.2, 로컬 Ollama(Qwen 2.5 Coder, Llama 3.3)까지 단 한 번의 명령(`/provider`, `/model`)으로 자유롭게 핫스왑할 수 있습니다.
 
-### 4. 🖥️ 듀얼 인터페이스: Lumen TUI + 사이버네틱 웹 관제 대시보드 (`:5000`)
-* **Lumen Interactive TUI (기본 모드)**: 대화 영역과 프롬프트 입력기가 분리된 프레임버퍼 기반 상/하단 분할 뷰, 실시간 AI 사고(Thought) 셀, 인라인 보안 결재 팝업을 제공합니다.
-* **TeruTeruPandas 실시간 대시보드**: 90일 GitHub 스타일 활동 히트맵 잔디, 00~23시 시간대별 토큰 소모 분석, 분산 추적(Distributed Tracing) 워터폴 차트, 웹 실시간 결재 큐를 제공합니다.
+### 4. 🛠️ 동적 Roslyn 스킬 포지 & 자기진화 (`/skills`)
+* **메모리 내 C# Roslyn 실시간 컴파일**: 서버 재시작 없이 C# 도구 코드와 마크다운 에이전트 스킬을 런타임에서 즉시 합성, 컴파일, 핫리로딩합니다.
+* **5계층 심층 경로 트래버설 방어**: 화이트리스트 정규식 `^[a-zA-Z0-9_-]+$`, OS 독립적 Tilde(`~`)의 `UserProfile` 명시적 확장, `Path.GetFullPath` 정규화, 베이스 경로 이탈 검증(`StartsWith`), 위험 확장자 차단(`.exe`, `.dll`, `.bat`, `.cmd`, `.sh`).
+* **하네스 vs 런타임 도메인 격리**: 개발자 메타 하네스(`.agents/`)와 애플리케이션 런타임(`.claude4net/skills/`)을 엄격히 분리하여 안전한 격리 환경 제공.
 
-### 5. 👑 테르키르도 프로토콜(Terukirdo Protocol v5.4) & Ralph 자율 에이전트 루프
+### 5. 🖥️ 듀얼 인터페이스: Lumen TUI + 사이버네틱 웹 관제 대시보드 (`:5000`)
+* **Lumen Interactive TUI (기본 모드)**: 대화 영역과 프롬프트 입력기가 분리된 프레임버퍼 기반 상/하단 분할 뷰, 실시간 AI 사고(Thought) 셀, 인라인 보안 결재 팝업을 제공합니다.
+* **TeruTeruPandas 실시간 대시보드**: 90일 GitHub 스타일 활동 히트맵 잔디, 00~23시 시간대별 토큰 소모 분석, 분산 추적(Distributed Tracing) 워터폴 차트, 웹 실시간 2방향 보안 결재 큐를 제공합니다.
+
+### 6. 👑 테르키르도 프로토콜 v5.4 & 다자간 회의 스킬 (`multi-agent-conference`)
+* **다자간 에이전트 원탁회의 스킬**: 복수 모델(Opus 4.6 거시 설계 ➔ Sonnet 4.6 정밀 구현 ➔ Gemini 3.1 Pro High 적대적 레드팀 감사 ➔ Gemini 3.7 Flash 최종 관제) 간 5단계 토론을 통해 결함 없는 합의안(ADR)을 도출합니다.
 * **Adaptive Risk Tiers (Tier 0~3)**: 작업 위험도에 따라 Companion(Tier 0)부터 First Reviewer, Tech Expert, Final Controller(Tier 2~3)까지 검증 단계를 지능적으로 동적 조율합니다.
 * **Default-Fail 자동 검증 게이트 (`!verify`)**: 코드 수정 후 `dotnet build`와 `dotnet test`를 읽기 전용 샌드박스에서 자동 실행하여 결함이 있는 코드는 절대 통과시키지 않습니다.
-* **SeedSpec 사양 관리 (`!spec`)**: 요구사항, 수락 기준, 블로킹 질의를 체계적으로 잠금(Lock) 및 추적합니다.
 
-### 6. 🛡️ 철통 보안 가드레일 & 1,012개 테스트 100% 무결점 통과
+### 7. 🛡️ 철통 보안 가드레일 & 1,048개 테스트 100% 무결점 통과
 * **SourceGuard & 샌드박스**: API 키 및 비밀번호 자동 마스킹, 워크스페이스 외부 경로 탈출(Path Traversal) 원천 차단.
 * **사전 시뮬레이션 모드 (`/plan`)**: 실제 파일 쓰기 전에 에이전트의 작업 계획을 안전하게 드라이 런으로 사전 검증.
-* **엔터프라이즈 신뢰성**: **전체 1,012개 단위 및 통합 테스트 슈트 100% All-Pass**.
+* **엔터프라이즈 신뢰성**: **전체 1,048개 단위 및 통합 테스트 슈트 100% All-Pass**.
 
 ---
 
@@ -100,22 +109,24 @@ mindmap
 
 ---
 
-## ✨ 핵심 기능 매트릭스 (Key Highlights)
+## ✨ 핵심 기능 (Key Highlights)
 
-| 특장점 | 설명 | 핵심 가치 |
+| 기능 | 설명 | 핵심 가치 |
 | :--- | :--- | :--- |
-| 🌐 **범용 OpenAI API 브릿지** | OpenCode, Hermes, Cursor, Roo Code 등 외부 도구에 표준 OpenAI 엔드포인트 제공 (`:7836`) | 안티그래비티 3.7 Thinking 및 최신 모델을 모든 IDE에서 활용 |
-| 🧠 **알리바바 & 멀티 프로바이더** | Alibaba Coding Plan (Qwen 3.8/Wan/HappyHorse), Claude, Gemini, GLM, Ollama | `/model` 및 `/login` 명령으로 지연 없는 핫스왑 전환 |
-| 🎯 **자율 목표 실행 루프** | 자가 진단 및 다단계 교정을 수행하는 자율 에이전트 루프 (`!goal`, `!coordinate`) | 복잡한 요구사항의 무인 연속 코딩 및 자동 검증 |
-| 🛡️ **철통 보안 가드레일** | 작업 경로 격리(Path Confinement), 파괴적 명령 인터셉터, SourceGuard 마스킹 | 기업 수준의 무결성 보장 및 데이터 손실 0% 달성 |
-| 🔌 **표준 프로토콜 내장** | Stdio 기반 MCP (Model Context Protocol) 및 코드 분석용 LSP 지원 | 확장 가능한 도구 생태계 및 정밀한 코드 인텔리전스 |
-| 📊 **실시간 Blazor 관측 패널** | ASP.NET Core & Blazor WebAssembly 기반 실시간 SignalR 텔레메트리 | 90일 잔디 히트맵, 실시간 토큰 지표, 분산 추적 워터폴 |
-| 🩺 **자가 치유 (Self-Healing)** | 에러 자동 분류기, 반추(Reflection) 캡처, 테스트 주도 자동 패치 엔진 | 빌드/실행 실패 시 자율 원인 분석 및 자동 복구 |
-| 💾 **이벤트 소싱 영속성** | 모든 도구 호출과 이벤트를 영구 기록하고 결정론적으로 재생 | 100% 실행 재현성 및 완벽한 보안 감사 추적 |
+| 🌐 **범용 OpenAI API 브릿지** | OpenCode, Hermes, Cursor, Roo Code 등을 위한 표준 REST 엔드포인트 (`:7836`) | 모든 외부 IDE에서 즉시 추론 모델 활용 |
+| 🧠 **알리바바 & 멀티 프로바이더** | 알리바바 코딩 플랜(Qwen 3.8/Wan/HappyHorse), Claude, Gemini, GLM, Ollama | `/model` 및 `/login`을 통한 1초 핫스왑 |
+| 🛠️ **동적 스킬 포지 & Roslyn** | 메모리 내 C# 도구 합성, 5계층 경로 보안, 웹 관리 (`:5000/skills`) | 서버 재시작 없는 무한 동적 확장성 |
+| 🏛️ **다자간 에이전트 원탁회의** | 5단계 다자간 토론 프로토콜 (Opus, Sonnet, Gemini Pro, Flash) | 결함 제로의 아키텍처 합의 및 ADR 자동 생성 |
+| 🎯 **자율 목표 달성 루프** | 적응형 자가 복구 엔진을 갖춘 목표 주도형 자율 개발 루프 (`!goal`, `!coordinate`) | 무인 다단계 소프트웨어 개발 및 자동 검증 |
+| 🛡️ **철통 보안 가드레일** | 엄격한 경로 감금, 파괴적 명령어 사전 차단, SourceGuard 마스킹 | 무결점 엔터프라이즈 데이터 보호 |
+| 🔌 **네이티브 프로토콜 지원** | Stdio MCP (Model Context Protocol) 및 LSP (Language Server Protocol) 지원 | 표준화된 도구 생태계 및 코드 인텔리전스 |
+| 📊 **실시간 Blazor 관제 패널** | SignalR 스트리밍 기반의 ASP.NET Core & Blazor WebAssembly 대시보드 | 90일 잔디, 실시간 토큰 지표, 분산 추적 |
+| 🩺 **자가 치유 루프 (Self-Healing)** | 에러 자동 분류기, 의미론적 반성 캡처, 테스트 주도 자동 패치 | 자율 진단 및 TDD 기반 자동 결함 복구 |
+| 💾 **이벤트 소싱 영속성** | 전체 실행 궤적 보존, 스냅샷 롤백 및 재생 기능 | 100% 결정론적 재현성 및 감사 추적 |
 
 ---
 
-## 🏛️ 시스템 아키텍처 (System Architecture)
+## 🏛️ 시스템 아키텍처
 
 <p align="center">
   <img src="docs/pic/api_hub.png" alt="Claude4Net AI Architecture & Hub" width="100%"/>
@@ -123,21 +134,22 @@ mindmap
 
 ```mermaid
 flowchart TB
-    subgraph Client_Layer ["🌐 클라이언트 & 개발 환경 (Clients & Tools)"]
+    subgraph Client_Layer ["🌐 클라이언트 & 개발자 인터페이스"]
         CLI_TUI["💻 Lumen 대화형 터미널 (Frame-Buffer TUI)"]
-        BLAZOR_DASH["📊 Blazor WebAssembly 제어 패널 (:5000)"]
+        BLAZOR_DASH["📊 Blazor WebAssembly 관제 대시보드 (:5000)"]
         OPENCODE["⚡ OpenCode CLI / IDE"]
         HERMES["🤖 Hermes AI Agent"]
         CURSOR["📝 Cursor / VS Code / Roo Code"]
     end
 
-    subgraph Server_Layer ["🚀 Claude4Net API Bridge & Runtime Core (:7836)"]
-        API_ROUTER["🔀 Minimal API Route Dispatcher (/v1/*)"]
-        AUTH_GATE["🔐 Bearer & API Key Security Gateway"]
-        STREAM_ENG["⚡ Chunked SSE & Stdin Stream Pipeline"]
-        AGENT_LOOP["🔄 AgentLoop (Autonomous Engine)"]
-        APPROVAL["🛡️ Path Confinement & Approval Guardrail"]
-        EVENT_STORE["💾 CQRS EventStore & Telemetry"]
+    subgraph Server_Layer ["🚀 Claude4Net API 브릿지 & 런타임 코어 (:7836)"]
+        API_ROUTER["🔀 Minimal API 라우트 디스패처 (/v1/*)"]
+        AUTH_GATE["🔐 Bearer & API Key 보안 게이트웨이"]
+        STREAM_ENG["⚡ Chunked SSE & Stdin 스트림 파이프라인"]
+        AGENT_LOOP["🔄 AgentLoop (자율 실행 엔진)"]
+        SKILL_FORGE["🛠️ SkillForgeEngine & Roslyn 컴파일러"]
+        APPROVAL["🛡️ 샌드박스 경로 감금 & 결재 가드레일"]
+        EVENT_STORE["💾 CQRS EventStore & 실시간 텔레메트리"]
     end
 
     subgraph Provider_Layer ["🧠 멀티 브레인 프로바이더 허브 (LLM Providers)"]
@@ -150,12 +162,13 @@ flowchart TB
         OLLAMA_LOCAL["Local Ollama Engine (Qwen2.5-Coder / Llama 3.3 / DeepSeek-R1)"]
     end
 
-    subgraph Tool_Layer ["🛠️ 도구 오케스트레이션 및 프로토콜 (Tools & Protocols)"]
+    subgraph Tool_Layer ["🛠️ 도구 오케스트레이션 & 프로토콜 계층"]
         TOOL_ORCH["⚙️ ToolOrchestrator"]
         FILES["📁 안전한 파일 I/O (Read / Write / Edit)"]
-        SHELL["⚡ 셸 실행기 (Bash / PowerShell)"]
+        SHELL["⚡ 셸 명령 실행 (Bash / PowerShell)"]
         MCP_STDIO["🔌 Stdio MCP 클라이언트"]
-        LSP_CLIENT["🔎 언어 서버 LSP 클라이언트"]
+        LSP_CLIENT["🔎 Language Server LSP 클라이언트"]
+        SKILL_STORAGE["📂 .claude4net/skills/ (로컬 및 글로벌 저장소)"]
     end
 
     Client_Layer --> API_ROUTER
@@ -164,9 +177,11 @@ flowchart TB
     AUTH_GATE --> STREAM_ENG
     STREAM_ENG --> PROV_REG
     CLI_TUI --> AGENT_LOOP
+    BLAZOR_DASH --> SKILL_FORGE
     AGENT_LOOP --> APPROVAL
     AGENT_LOOP --> PROV_REG
     AGENT_LOOP --> TOOL_ORCH
+    AGENT_LOOP --> SKILL_FORGE
     AGENT_LOOP --> EVENT_STORE
 
     PROV_REG --> ALIBABA_PLAN
@@ -180,41 +195,90 @@ flowchart TB
     TOOL_ORCH --> SHELL
     TOOL_ORCH --> MCP_STDIO
     TOOL_ORCH --> LSP_CLIENT
+    SKILL_FORGE --> SKILL_STORAGE
 ```
 
 ---
 
-## 🖥️ UI & 대시보드 관측성 (Observability)
+## 🛠️ 동적 Roslyn 스킬 포지 & 도메인 격리 아키텍처
+
+Claude4Net은 개발자 메타 하네스와 프로그램 실행 런타임 간의 **엄격한 도메인 경계 분리**를 보장합니다.
+
+```text
+├── [개발자 메타 하네스] (Antigravity CLI / Terukirdo 전용)
+│   ├── .agents/skills/              <-- 오케스트레이터 메타 스킬
+│   └── .agents/rules/               <-- 안전 및 프로토콜 규격
+│
+└── [Claude4Net 실행 런타임] (Application 런타임 전용)
+    ├── <Workspace>/.claude4net/skills/   <-- 로컬 프로젝트 동적 스킬
+    ├── ~/.claude4net/skills/             <-- 사용자 전역 동적 스킬
+    └── <Workspace>/.claude4net/state/    <-- 세션 데이터베이스 & 텔레메트리
+```
+
+### 5계층 심층 경로 트래버설 방어 (`Claude4NetPathValidator`)
+1. **식별자 정규식 화이트리스트**: `^[a-zA-Z0-9_-]+$` (공백, 특수문자, `../` 유입 원천 차단).
+2. **OS 독립적 Tilde 확장**: `~`를 `Environment.SpecialFolder.UserProfile`로 명시적 변환.
+3. **경로 표준 정규화**: `Path.GetFullPath` 및 링크 타깃 확인.
+4. **베이스 경로 포함 일치 검증**: `combinedPath.StartsWith(basePathWithSeparator)`.
+5. **실행 파일 확장자 차단**: `.exe`, `.dll`, `.bat`, `.cmd`, `.sh` 금지.
+
+---
+
+## 🏛️ 다자간 에이전트 원탁회의 프로토콜 (`multi-agent-conference`)
+
+복잡한 시스템 트레이드오프 발생 시, Claude4Net은 전문 모델 간의 5단계 원탁회의를 가동합니다.
+
+```text
+[Stage 1: 안건 및 제약조건 프레이밍]
+       │
+       ▼
+[Stage 2: 도메인별 독립 제안 발제 (Round 1)]
+       │ (Opus 4.6 수석 아키텍트 + Sonnet 4.6 정밀 구현관)
+       ▼
+[Stage 3: 적대적 교차 비판 및 결함 공격 (Round 2)]
+       │ (Gemini 3.1 Pro High 적대적 레드팀 침투 감사)
+       ▼
+[Stage 4: 갈등 중재 및 통합 합의안(ADR) 도출 (Round 3)]
+       │ (테르키르도 주재관이 통합 아키텍처 결정서 작성)
+       ▼
+[Stage 5: 주인님 결재 상정 및 실행 위임]
+       │ (Gemini 3.7 Flash 최종 검증 게이트 심사 -> 주인님 승인)
+       ▼
+[implement-feature로 즉시 구현 착수]
+```
+
+---
+
+## 🖥️ UI & 대시보드 관측성
 
 <p align="center">
   <img src="docs/pic/dashboard_tui.png" alt="Claude4Net Split-View TUI & Dashboard" width="100%"/>
 </p>
 
-Claude4Net은 직관적인 터미널 환경과 강력한 웹 관측 제어 패널을 동시에 제공합니다:
-* **Lumen Interactive TUI (기본값)**: 프레임버퍼 기반 대화창/입력기 분할 뷰, 단축키(`ESC`, `Ctrl+L`, `Ctrl+C`, `PgUp/PgDn`), 실시간 사고(Thinking) 셀 렌더링.
-* **Blazor Web Dashboard (`:5000`)**: 90일 토큰 활동 히트맵 잔디, 00~23시 시간대별 토큰 소모량 드릴다운, 실시간 분산 추적(Distributed Traces) 워터폴, 브라우저 실시간 결재 큐.
+* **Lumen Interactive TUI (기본 모드)**: 대화 영역과 프롬프트 입력기가 분리된 상/하단 분할 뷰, 실시간 AI 사고(Thought) 셀, 키보드 네비게이션 (`ESC`, `Ctrl+L`, `Ctrl+C`, `PgUp/PgDn`).
+* **Blazor Web Dashboard (`:5000`)**: 동적 스킬 포지(`/skills`), 90일 활동 잔디 히트맵, 24시간 시간대별 토큰 소모 분석, 분산 추적(Distributed Tracing) 워터폴, 양방향 실시간 보안 결재 큐(`/approvals`).
 
 ---
 
-## 🤖 지원 LLM 프로바이더 라인업
+## 🤖 지원하는 LLM 모델 라인업
 
-| 프로바이더 식별자 | 주요 지원 모델 라인업 (2026) | 전송 방식 | 주요 특징 |
+| 프로바이더 접두사 | 지원 모델 (2026 최신) | 프로토콜 / 전송 방식 | 핵심 특징 |
 | :--- | :--- | :--- | :--- |
-| **`qwen/*`**, **`alibaba/*`** | `qwen3.8-max`, `qwen3.7-plus`, `qwen3.6-flash`, `deepseek-v4-pro`, `glm-5.2` | Alibaba Coding Plan API (SSE) | 알리바바 공식 코딩 플랜, 멀티모달 & 고성능 추론 |
-| **`antigravity/*`** | `gemini-3.7-flash-high`, `claude-sonnet-4-6-thinking`, `gpt-oss-120b-high` | Subprocess Stdin IPC Stream | 딥 씽킹(Deep Thinking), 무제한 토큰 컨텍스트, 하네스 스킬 통합 |
-| **`google/*`** | `gemini-3.7-flash`, `gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.1-pro` | Direct Google REST API (SSE) | 초고속 멀티모달 추론, 구글 네이티브 그라운딩 |
-| **`anthropic/*`** | `claude-3-7-sonnet`, `claude-3-5-sonnet`, `claude-3-5-haiku` | Direct Anthropic REST API | 확장 생각(Thinking), 업계 표준 툴콜링, 고신뢰 코드 생성 |
-| **`glm/*`** | `glm-5.2`, `glm-4-plus`, `glm-4-flash`, `glm-4-air` | Zhipu Open REST API | 높은 동시성 처리, 강력한 다국어 추론 |
-| **`ollama/*`** | `qwen2.5-coder`, `llama3.3`, `deepseek-r1` | Local Ollama REST API | 100% 오프라인 동작, 로컬 GPU 가속, 데이터 유출 제로 |
-| **`openai/*`** | 임의의 호환 엔드포인트 (DeepSeek, Groq, vLLM, LocalAI) | OpenAI Chat Completions REST | 범용 엔드포인트 연결, 커스텀 Base URL 지정 |
+| **`qwen/*`**, **`alibaba/*`** | `qwen3.8-max`, `qwen3.7-plus`, `qwen3.6-flash`, `deepseek-v4-pro`, `glm-5.2` | Alibaba Coding Plan API (SSE) | 알리바바 클라우드 공식 코딩 플랜, 멀티모달 & 심층 추론 |
+| **`antigravity/*`** | `gemini-3.7-flash-high`, `claude-sonnet-4-6-thinking`, `gpt-oss-120b-high` | 서브프로세스 Stdin IPC 스트림 | 심층 사고(Deep Thinking), 무제한 컨텍스트, 하네스 스킬 연동 |
+| **`google/*`** | `gemini-3.7-flash`, `gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.1-pro` | Google 공식 REST API (SSE) | 초고속 멀티모달 추론, 구글 네이티브 웹 검색 그라운딩 |
+| **`anthropic/*`** | `claude-3-7-sonnet`, `claude-3-5-sonnet`, `claude-3-5-haiku` | Anthropic 공식 REST API | 확장 사고(Extended Thinking), 최고 수준의 도구 호출 능력 |
+| **`glm/*`** | `glm-5.2`, `glm-4-plus`, `glm-4-flash`, `glm-4-air` | Zhipu Open REST API | 고동시성, 다단계 에이전트 추론, 강력한 도구 실행 |
+| **`ollama/*`** | `qwen2.5-coder`, `llama3.3`, `deepseek-r1` | Local Ollama REST API | 100% 오프라인, 로컬 GPU 가속, 제로 데이터 유출 |
+| **`openai/*`** | 모든 호환 엔드포인트 (DeepSeek, Groq, vLLM, LocalAI) | OpenAI Chat Completions REST | 범용 호환성, 사용자 지정 Base URL 지원 |
 
 ---
 
 ## 🚀 빠른 시작 가이드 (Quick Start)
 
 ### 1. 사전 요구사항
-* [.NET 10 SDK](https://dotnet.microsoft.com/download) (Version 10.0 이상)
-* (선택) [Ollama](https://ollama.ai/) — 로컬 오프라인 실행 시
+* [.NET 10 SDK](https://dotnet.microsoft.com/download) (10.0 이상)
+* (선택 사항) 오프라인 로컬 실행을 위한 [Ollama](https://ollama.ai/)
 
 ### 2. 빌드 및 테스트
 ```bash
@@ -222,38 +286,39 @@ Claude4Net은 직관적인 터미널 환경과 강력한 웹 관측 제어 패�
 git clone https://github.com/Terkiss/Claude4Net.git
 cd Claude4Net
 
-# 2. 솔루션 빌드
+# 2. 솔루션 Release 빌드
 dotnet build Claude4Net.slnx -c Release
 
-# 3. 1,012개 전체 테스트 검증 (100% All Pass)
+# 3. 전체 테스트 슈트 실행 (1,048 / 1,048 통과)
 dotnet test
 ```
 
 ---
 
-## 💻 실행 모드 (Run Modes)
+## 💻 실행 모드
 
-### 모드 A: Lumen 인터랙티브 TUI (기본 실행)
+### 모드 A: Lumen 대화형 TUI 모드 (기본)
 ```bash
 dotnet run --project Claude4Net.Cli
 ```
 
-### 모드 B: 레거시 클래식 CLI 모드 (스크립트/CI용)
+### 모드 B: 웹 관제 대시보드 실행
 ```bash
-dotnet run --project Claude4Net.Cli -- --legacy-cli
+dotnet run --project Claude4Net.Dashboard
 ```
+> 브라우저에서 [http://localhost:5000](http://localhost:5000) 접속
 
-### 모드 C: OpenAI 호환 API 서버 가동
+### 모드 C: OpenAI 호환 API 서버 실행
 ```bash
 dotnet run --project Claude4Net.Cli -- --api on --api-port 7836 --api-key-env OPENAI_API_KEY
 ```
-> 또는 CLI 내부에서 대화형 명령: `/api on 7836`
+> 또는 대화형 터미널 내에서: `/api on 7836`
 
 ---
 
-## 🔌 외부 클라이언트 연동 (OpenCode & Hermes)
+## 🔌 외부 도구 연동 가이드 (OpenCode & Hermes)
 
-Claude4Net API 서버(`http://127.0.0.1:7836/v1`)를 가동하면 모든 외부 코딩 에이전트와 완벽히 연동됩니다.
+Claude4Net은 표준 OpenAI REST API 엔드포인트(`http://127.0.0.1:7836/v1`)를 제공합니다.
 
 ### 1. OpenCode (`opencode.json`) 설정
 ```json
@@ -283,51 +348,47 @@ Claude4Net API 서버(`http://127.0.0.1:7836/v1`)를 가동하면 모든 외부 
 }
 ```
 
-### 2. Hermes 및 Cursor / Roo Code 설정
+### 2. Hermes & Cursor / Roo Code 설정
 * **API Base URL**: `http://127.0.0.1:7836/v1`
-* **API Key**: 임의의 문자열 또는 환경변수 설정값
+* **API Key**: 아무 문자열이나 지정된 환경변수
 * **Model ID**: `qwen/qwen3.8-max` 또는 `antigravity/claude-sonnet-4-6-thinking`
 
 ---
 
-## ⌨️ CLI 명령어 치트시트 (Command Reference)
-
-Claude4Net은 직관적인 슬래시(`/`) 및 뱅(`!`) 명령어를 제공합니다:
+## ⌨️ 명령어 일람표 (Command Cheat Sheet)
 
 | 명령어 | 설명 | 예시 |
 | :--- | :--- | :--- |
-| `/help` | 도움말 및 CLI 사용 가이드 표시 | `/help` |
-| `/login` | 프로바이더 로그인 및 API 키 등록 (`qwen`, `alibaba`, `gemini`, `claude`, `glm`, `ollama`) | `/login qwen sk-...` |
-| `/model` | LLM 모델 목록 탐색 및 활성 모델 전환 | `/model qwen3.8-max` |
-| `/usage` | API 토큰 소모량, 비용 및 실시간 컨텍스트 윈도우 잔여량 확인 | `/usage` |
-| `/api` | 인프로세스 OpenAI 호환 API 서버 제어 | `/api on 7836` |
-| `/doctor` | 시스템 의존성, 프로바이더 및 환경 상태 종합 진단 | `/doctor` |
-| `/audit` | 최근 보안 감사 및 도구 실행 로그 조회 | `/audit` |
-| `/plan` | Plan/Dry-Run 시뮬레이션 모드 토글 (파일/상태 변경 사전 검증) | `/plan` |
-| `/setworkspace` | 에이전트 도구 실행을 위한 프로젝트 루트 작업 공간 지정 | `/setworkspace D:\Projects\App` |
-| `/goal` | 자율 목표 에이전트 실행 (`goal <목표> \| show \| clear`) | `/goal 회원가입 API 구현` |
-| `/coordinate` | 태스크 기획(Planning) -> 실행(Execution) -> 검증(Verification) 3단계 조정 | `/coordinate list` |
-| `/verify` | 기본 실패 정책 기반 빌드 및 단위 테스트 무결성 자동 검증 | `/verify` |
-| `/spec` | SeedSpec 요구사항 및 수락 기준 관리 | `/spec show` |
-| `/skill` | 에이전트 스킬 및 진화 제안 관리 | `/skill analyze` |
-| `/maid`, `/terukirdo` | 1급 메이드 오케스트레이터 테르키르도 관제 | `/maid status` |
-| `/yolo` | 루트 권한 - 모든 보안 결재 및 권한 검사 우회 (주의 요망) | `/yolo` |
+| `/help` | 명령어 사용법 및 도움말 표시 | `/help` |
+| `/login` | 프로바이더 API 키 등록 및 저장 (`qwen`, `alibaba`, `gemini`, `claude`, `glm`, `ollama`) | `/login qwen sk-...` |
+| `/model` | 활성 LLM 모델 탐색 및 변경 | `/model qwen3.8-max` |
+| `/usage` | 토큰 사용량, 비용, 컨텍스트 용량 실시간 조회 | `/usage` |
+| `/api` | 인프로세스 OpenAI API 서버 제어 | `/api on 7836` |
+| `/doctor` | 시스템 및 프로바이더 종합 진단 실행 | `/doctor` |
+| `/audit` | 최근 보안 감사 로그 조회 | `/audit` |
+| `/plan` | Plan/Dry-Run 시뮬레이션 모드 토글 | `/plan` |
+| `/setworkspace` | 작업 디렉터리 경로 설정 | `/setworkspace D:\Projects\App` |
+| `/goal` | 자율 목표 달성 루프 설정 (`goal <목표> \| show \| clear`) | `/goal 인증 API 구현` |
+| `/coordinate` | 태스크 분해 및 기획-실행-검증 조정 | `/coordinate list` |
+| `/verify` | 코드 및 테스트 자동 검증 실행 | `/verify` |
+| `/spec` | SeedSpec 사양서 및 수락 기준 관리 | `/spec show` |
+| `/skill` | 동적 스킬 포지 및 Roslyn 도구 관리 | `/skill analyze` |
+| `/maid`, `/terukirdo` | 1급 메이드 오케스트레이터 테르키르도 제어 | `/maid status` |
+| `/yolo` | ROOT YOLO 권한 모드 토글 | `/yolo` |
 | `/clear` | 터미널 콘솔 화면 지우기 | `/clear` |
-| `/exit` | CLI 애플리케이션 안전 종료 | `/exit` |
+| `/exit` | CLI 안전 종료 | `/exit` |
 
 ---
 
-## 🧪 품질 및 무결성 보증 (Quality & Tests)
+## 🧪 품질 보증 & 벤치마크
 
-Claude4Net은 엄격한 엔터프라이즈 품질 게이트 하에 개발됩니다:
-
-* **빌드 무결성**: .NET 10 Release 모드 `0 Errors, 0 Warnings`.
-* **단위 및 통합 테스트**: **1,012 / 1,012 Tests 100% Pass** (회귀율 0%).
-* **블랙박스 SDK 검증**: 공식 OpenAI .NET SDK, Python SDK, Node.js SDK 호환성 전수 통과.
-* **보안 가드레일**: 경로 탈출(Path Traversal), SSRF 방지, 평문 egress 차단 완비.
+* **빌드 무결성**: .NET 10 Release 빌드 `0 Errors, 0 Warnings`.
+* **단위 및 통합 테스트**: **1,048 / 1,048개 테스트 100% 전원 통과** (0 회귀, 0 실패).
+* **블랙박스 SDK 검증**: 공식 OpenAI .NET, Python, Node.js SDK 100% 호환성 검증 완료.
+* **보안 가드레일**: 경로 탈출 방지, SSRF 차단, 평문 유출 방지 100% 차단.
 
 ---
 
 ## 📄 라이선스 (License)
 
-이 프로젝트는 [MIT 라이선스](LICENSE) 하에 자유롭게 사용할 수 있습니다.
+본 프로젝트는 [MIT 라이선스](LICENSE)에 따라 배포됩니다.

@@ -140,6 +140,38 @@ namespace Claude4Net.Runtime
                     await ReportAsync(new RoutingSelectedEvent(decision.SelectedProvider, decision.SelectedModel, decision.Reason ?? "Auto"));
                     string relevantContext = await _rag.RetrieveRelevantMemoriesAsync(finalPrompt);
                     await RunAsync(relevantContext + finalPrompt, context.Output, provider, decision.SelectedModel, context.Approval, ct);
+
+                    // ── Autonomous Goal Post-Turn Loop Evaluation ──
+                    if (AppState.ActiveGoal != null && AppState.ActiveGoal.IsActive)
+                    {
+                        GoalDispatcher.UpdateTurnResult(_lastTurnToolCallCount, _lastResponseText.Length);
+                        bool statusChanged = GoalDispatcher.CheckCompletionMarkers(_lastResponseText);
+
+                        if (statusChanged)
+                        {
+                            if (AppState.ActiveGoal.Status == GoalStatus.Completed)
+                            {
+                                AnsiConsole.MarkupLine($"\n[bold green]🎉 [[Goal Completed]] 목표가 성공적으로 완료되었습니다![/] [grey]({AppState.ActiveGoal.TurnCount} turns used)[/]");
+                                GoalDispatcher.Stop();
+                            }
+                            else if (AppState.ActiveGoal.Status == GoalStatus.Failed)
+                            {
+                                AnsiConsole.MarkupLine($"\n[bold red]⚠️ [[Goal Blocked/Failed]] 목표 수행이 차단되었거나 실패했습니다.[/]");
+                                GoalDispatcher.Stop();
+                            }
+                        }
+                        else
+                        {
+                            bool hasPendingUser = _broker.PendingCount > 0;
+                            bool willContinue = GoalDispatcher.TryContinue(_broker, hasPendingUser);
+                            if (willContinue)
+                            {
+                                string shortId = AppState.ActiveGoal.Id.Length >= 8 ? AppState.ActiveGoal.Id[..8] : AppState.ActiveGoal.Id;
+                                AnsiConsole.MarkupLine($"[grey]⏩ [Goal #{shortId}] Auto-advancing to turn {AppState.ActiveGoal.TurnCount}...[/]");
+                            }
+                        }
+                    }
+
                     Console.Write("\n> ");
                 }
                 catch (OperationCanceledException) { break; }
@@ -547,9 +579,9 @@ namespace Claude4Net.Runtime
                 DryRunEngine.RenderReport();
             }
 
-            _lastResponseText = lastTurnResponse;
+            _lastResponseText = lastTurnResponse ?? string.Empty;
 
-            await ReportAsync(new RunCompletedEvent(AppState.SessionId, sw.Elapsed));
+            await ReportAsync(new RunCompletedEvent(AppState.SessionId ?? string.Empty, sw.Elapsed));
         }
 
         private static readonly Regex KeywordRegex = new(@"\b\w{4,}\b", RegexOptions.Compiled);

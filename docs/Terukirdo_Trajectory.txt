@@ -129,3 +129,73 @@
 - Two-Way Security Master Approval Bridge: `CliUserApprovalHandler.cs` registers Tier 3 actions directly into `TeruTeruPandasTelemetryEngine` and yields `TaskCompletionSource`, allowing the master to confirm/reject via terminal or directly inside the Web Dashboard at `/approvals`.
 - Real-Time SignalR Event Sourcing: `SignalRBroadcaster.cs` now dual-broadcasts to `AgentHub` and `ControlPlaneHub` (`ReceiveAgentEvent` & `ReceiveLiveTelemetry`) so `ThoughtStream.razor` visualizes real-time SDK events.
 - Verification: Full test suite passing 996 / 996 (100% passed, 0 failures, 0 skips). Build: 0 errors.
+
+2026-08-24: Tripartite Subagent Skill Domain Boundary Isolation & Adversarial Audit Complete.
+- Domain Boundary Isolation: Separated Antigravity dev harness (.agents/) from Claude4Net execution runtime (.claude4net/). Local skills resolve strictly under `<WorkspaceRoot>/.claude4net/skills/`, and global skills resolve under `~/.claude4net/skills/`.
+- Path Security & Traversal Defense: Implemented `Claude4NetPathValidator` enforcing regex `^[a-zA-Z0-9_-]+$`, `combinedPath.StartsWith(basePath)` double checking, and blacklisting executable extensions (.exe, .dll, .bat, .cmd, .sh).
+- Tripartite Subagent Collaboration:
+  - Stage 1 (Opus 4.6): Authored Domain Boundary & Skill Unification Architecture Spec (IPathValidator, SSOT).
+  - Stage 2 (Sonnet 4.6): Refactored SkillForgeEngine, SkillRegistryService, SkillProposalService, SkillApplyEngine, Skills.razor, and added unit tests.
+  - Stage 3 (Gemini 3.1 Pro High): Conducted adversarial penetration audit, identified 3 subtle edge cases (tilde expansion in ResolveFinalPath, global base path unification, SSOT state sync), which were immediately remediated.
+- Verification: 1,048 / 1,048 tests passed 100% (0 failures, 0 skips, duration 4m 3s). Dashboard live verified on port 5000.
+
+2026-08-24: Created Multi-Agent Conference Skill (`multi-agent-conference`).
+- Formulated structured 5-stage multi-model roundtable meeting protocol (Stage 1: Framing -> Stage 2: Independent Proposals -> Stage 3: Cross-Critique/Red Teaming -> Stage 4: Consensus & ADR -> Stage 5: Master Review & Handoff).
+- Registered participant persona matrix (Opus 4.6 Architect, Sonnet 4.6 Implementer, Gemini 3.1 Pro High Red Team, Gemini 3.7 Flash Gatekeeper, Terukirdo Moderator).
+- Added `.agents/skills/multi-agent-conference/SKILL.md` and verification script `scripts/verify.ps1`.
+- Registered `multi-agent-conference` in `AGENTS.md` and verified harness indexer tests (19/19 passed).
+
+2026-08-24: Autonomous Goal Loop Wiring & Kickoff Integration Completed.
+- Implemented `GoalDispatcher.BuildInitialPrompt(goal)` for instant kickoff upon `/goal <objective>`.
+- Connected `AgentLoop.cs` post-turn hook with `GoalDispatcher.UpdateTurnResult`, `CheckCompletionMarkers`, and `TryContinue`.
+- Wired `IInputBroker.PendingCount` to respect user interrupts and prioritize manual commands over autonomous continuation.
+- Added and updated 19 unit tests in `GoalDispatcherTests.cs` (100% Pass).
+- Release Build: 0 Errors, 0 Warnings (100% Clean Build).
+[2026-08-25T04:44:00Z] [TASK_COMPLETED] [Card 1: FileTransactionManager & !undo Command]
+- Exit Code: 0 (Build 0 Errors, 0 Warnings)
+- Tests: 1,057 / 1,057 All Passed (100%)
+- Added: Claude4Net.Runtime/Transactions/FileTransactionModels.cs
+- Added: Claude4Net.Runtime/Transactions/FileTransactionManager.cs
+- Added: Claude4Net.Commands/Handlers/UndoCommandHandler.cs
+- Added: Claude4Net.Tests/FileTransactionTests.cs
+- Registered: /undo, /rollback in CommandRegistry.cs
+- Spec Reference: docs/specs/claude4net_v2_core.spec.md (AC-2)
+[2026-08-25T05:02:00Z] [TASK_COMPLETED] [Card 2: ThinkingStreamSplitter & Reasoning Stream Normalization]
+- Exit Code: 0 (Build 0 Errors, 0 Warnings)
+- Tests: 1,060 / 1,060 All Passed (100%)
+- Added: Claude4Net.Runtime/Telemetry/ThinkingStreamSplitter.cs
+- Added: Claude4Net.Tests/ThinkingStreamTests.cs
+- Integrated: Normalized thinking deltas & content stream separation for Lumen TUI
+- Spec Reference: docs/specs/claude4net_v2_core.spec.md (AC-4)
+[2026-08-25T05:12:00Z] [TASK_COMPLETED] [Card 3: RoslynCodeGraphEngine & PageRank Repo Map Tool]
+- Exit Code: 0 (Build 0 Errors, 0 Warnings)
+- Tests: 1,061 / 1,061 All Passed (100%)
+- Added: Claude4Net.Runtime/CodeGraph/CodeGraphModels.cs
+- Added: Claude4Net.Runtime/CodeGraph/RoslynCodeGraphEngine.cs
+- Added: Claude4Net.Runtime/CodeGraph/CodeGraphTool.cs
+- Added: Claude4Net.Tests/CodeGraphTests.cs
+- Registered: CodeGraphTool (codegraph) in CliServiceRegistration.cs
+- Spec Reference: docs/specs/claude4net_v2_core.spec.md (AC-3)
+[2026-08-25T05:21:00Z] [TASK_COMPLETED] [Card 4: SubagentActorEngine & In-Process Parallel Dispatcher]
+- Exit Code: 0 (Build 0 Errors, 0 Warnings)
+- Tests: 1,062 / 1,062 All Passed (100%)
+- Added: Claude4Net.SDK/Actors/SubagentModels.cs
+- Added: Claude4Net.Runtime/Actors/SubagentActor.cs
+- Added: Claude4Net.Runtime/Actors/SubagentActorEngine.cs
+- Added: Claude4Net.Runtime/Actors/SubagentTool.cs
+- Added: Claude4Net.Tests/ActorEngineTests.cs
+- Registered: SubagentTool (subagents) in CliServiceRegistration.cs
+- Spec Reference: docs/specs/claude4net_v2_core.spec.md (AC-1)
+- V2 Full-Stack Core 4-Phase Packages 100% COMPLETE!
+[2026-08-25T06:46:00Z] [GOAL_COMPLETED] [Benchmark Insights & Core Run Contract / Command SSOT]
+- Exit Code: 0 (Build 0 Errors, 0 Warnings)
+- Tests: 1,074 / 1,074 All Passed (100% 0-Regressions)
+- Added: Claude4Net.SDK/Run/RunModels.cs (AgentRunDescriptor, RunStatus 8-states, PolicyDecisionRecord, VerificationOutcome, RunOutcome)
+- Added: Claude4Net.SDK/Run/AgentRunStateTransitionEngine.cs (Deterministic state guards & event dispatch)
+- Added: Claude4Net.Tests/RunContractTests.cs (3/3 All Passed)
+- Added: Claude4Net.Commands/Handlers/AgentControlCommands.cs (SSOT consolidation)
+- Added: Claude4Net.Commands/CommandRegistry.cs (ExecuteCommandAsync pipeline)
+- Added: Claude4Net.Tests/CommandRegistryTests.cs (9/9 All Passed)
+- Spec Reference: docs/specs/benchmark_insights_v2.spec.md (AC-1, AC-2, AC-3)
+- Research Reference: docs/research/benchmark_insights_20260816_intelligence.md
+- ADR Reference: docs/architecture/ADR-20260825-003-Benchmark-Refactoring.md

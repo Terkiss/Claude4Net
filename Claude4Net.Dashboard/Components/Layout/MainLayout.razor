@@ -6,25 +6,38 @@
     <ActivityDock ApprovalsBadgeCount="3" CurrentMode="Orchestrator" />
 
     <!-- Main Content Area -->
-    <div class="flex-grow-1 d-flex flex-column" style="min-width: 0;">
-        <!-- Top Telemetry Ribbon -->
-        <header class="py-2 px-4 border-bottom border-secondary border-opacity-25 d-flex justify-content-between align-items-center" style="background: rgba(17, 24, 39, 0.7); backdrop-filter: blur(10px); z-index: 100;">
-            <div class="d-flex align-items-center gap-3">
-                <span class="badge badge-neon-cyan px-2 py-1"><i class="bi bi-terminal-fill me-1"></i> Claude4Net Runtime</span>
-                <span class="text-secondary font-monospace small">|</span>
-                <span class="text-secondary font-monospace small"><i class="bi bi-shield-lock-fill text-emerald me-1" style="color: var(--neon-emerald);"></i> Guardrails: ACTIVE</span>
+    <div class="flex-grow-1 d-flex flex-column" style="min-width: 0; background: radial-gradient(circle at 50% 0%, rgba(14, 28, 48, 0.35) 0%, rgba(7, 10, 18, 0.95) 70%);">
+        <!-- Top Unified Terukirdo Supreme Orchestrator Header Bar -->
+        <header class="py-2 px-4 border-bottom border-secondary border-opacity-25 d-flex justify-content-between align-items-center" style="background: rgba(10, 14, 23, 0.85); backdrop-filter: blur(12px); z-index: 100;">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="d-inline-block rounded-circle" style="width: 8px; height: 8px; background: var(--neon-emerald); box-shadow: 0 0 8px var(--neon-emerald);"></span>
+                <span class="fw-bold text-light font-monospace small" style="letter-spacing: 0.5px;">Terukirdo Supreme Orchestrator v5.4</span>
+                <span class="text-secondary small d-none d-md-inline">|</span>
+                <span class="small text-muted d-none d-md-inline">Status: <span class="text-success fw-semibold">Operational (99.9% Uptime)</span></span>
+                <span class="text-secondary small d-none d-lg-inline">|</span>
+                <span class="badge bg-dark border border-secondary border-opacity-50 text-cyan font-monospace small d-none d-lg-inline" style="color: var(--neon-cyan);">
+                    <i class="bi bi-cpu me-1"></i> Claude-3.7-Sonnet / Qwen-3.8-Max
+                </span>
             </div>
 
-            <div class="d-flex align-items-center gap-3">
-                <span class="badge badge-neon-emerald px-2 py-1"><span class="pulse-dot me-1"></span> SIGNALR STREAMING</span>
-                <a href="https://github.com/Terkiss/Claude4Net" target="_blank" class="btn btn-sm btn-outline-secondary border-opacity-50 text-secondary">
-                    <i class="bi bi-github me-1"></i> GitHub
+            <div class="d-flex align-items-center gap-2">
+                <span class="badge badge-neon-purple px-2 py-1 small d-none d-sm-inline">
+                    Mode: Orchestrator
+                </span>
+                <span class="badge badge-neon-cyan px-2 py-1 small">
+                    Tier 2 (Ralph Loop)
+                </span>
+                <span class="badge badge-neon-emerald px-2 py-1 small d-none d-md-inline">
+                    Prime Directive: ENFORCED
+                </span>
+                <a href="https://github.com/Terkiss/Claude4Net" target="_blank" class="btn btn-sm btn-outline-secondary border-opacity-50 text-secondary ms-2" title="GitHub Repository">
+                    <i class="bi bi-github"></i>
                 </a>
             </div>
         </header>
 
         <!-- Body Content -->
-        <main class="flex-grow-1 p-4 overflow-auto">
+        <main class="flex-grow-1 p-3 p-lg-4 overflow-auto">
             @Body
         </main>
     </div>

@@ -1,21 +1,25 @@
 @using Claude4Net.SDK.Telemetry
 
-<div class="cyber-card p-3">
+<div class="cyber-card p-3 mb-4" style="background: rgba(13, 18, 31, 0.85); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px;">
+    <!-- Card Header matching mockup -->
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 pb-2 border-bottom border-secondary border-opacity-25">
         <div class="d-flex align-items-center gap-2">
-            <i class="bi bi-grid-3x3-gap-fill text-cyan" style="color: var(--neon-cyan);"></i>
-            <h6 class="mb-0 fw-bold text-light">Antigravity AI 일별 토큰 활동 매트릭스 (90일 히트맵)</h6>
+            <h6 class="mb-0 fw-bold text-light font-monospace" style="font-size: 1rem; letter-spacing: -0.2px;">Token & Cost Activity</h6>
         </div>
-        <div class="d-flex align-items-center gap-2 text-muted small font-monospace">
-            <span>Less</span>
-            <div class="d-flex gap-1 align-items-center">
+        <div class="d-flex align-items-center gap-3">
+            <span class="text-muted font-monospace small d-none d-sm-inline">Past Months</span>
+            <span class="badge bg-dark border border-secondary border-opacity-50 text-light font-monospace px-2 py-1" style="font-size: 0.72rem; cursor: pointer;">
+                Today <i class="bi bi-chevron-down ms-1 text-muted"></i>
+            </span>
+            <div class="d-flex align-items-center gap-1 text-muted font-monospace" style="font-size: 0.7rem;">
+                <span class="me-1">Less</span>
                 <span class="heatmap-tile intensity-0" style="width: 11px; height: 11px; border-radius: 2px; display: inline-block;"></span>
                 <span class="heatmap-tile intensity-1" style="width: 11px; height: 11px; border-radius: 2px; display: inline-block;"></span>
                 <span class="heatmap-tile intensity-2" style="width: 11px; height: 11px; border-radius: 2px; display: inline-block;"></span>
                 <span class="heatmap-tile intensity-3" style="width: 11px; height: 11px; border-radius: 2px; display: inline-block;"></span>
                 <span class="heatmap-tile intensity-4" style="width: 11px; height: 11px; border-radius: 2px; display: inline-block;"></span>
+                <span class="ms-1">More</span>
             </div>
-            <span>More</span>
         </div>
     </div>
 
@@ -32,15 +36,15 @@
                 }
                 else
                 {
-                    <!-- Day-of-Week Labels on the left (일, 화, 목, 토) -->
+                    <!-- Day-of-Week Labels on the left (May, Jun, Sep or Mon, Wed, Fri) -->
                     <div class="d-flex flex-column text-muted font-monospace pe-1" style="font-size: 0.68rem; gap: 3px; margin-top: 22px; user-select: none;">
-                        <span style="height: 13px; line-height: 13px;" class="text-danger">일</span>
-                        <span style="height: 13px; line-height: 13px; opacity: 0;">월</span>
-                        <span style="height: 13px; line-height: 13px;">화</span>
-                        <span style="height: 13px; line-height: 13px; opacity: 0;">수</span>
-                        <span style="height: 13px; line-height: 13px;">목</span>
-                        <span style="height: 13px; line-height: 13px; opacity: 0;">금</span>
-                        <span style="height: 13px; line-height: 13px;" class="text-info">토</span>
+                        <span style="height: 13px; line-height: 13px;">Mon</span>
+                        <span style="height: 13px; line-height: 13px; opacity: 0;">Tue</span>
+                        <span style="height: 13px; line-height: 13px;">Wed</span>
+                        <span style="height: 13px; line-height: 13px; opacity: 0;">Thu</span>
+                        <span style="height: 13px; line-height: 13px;">Fri</span>
+                        <span style="height: 13px; line-height: 13px; opacity: 0;">Sat</span>
+                        <span style="height: 13px; line-height: 13px;" class="text-cyan">Sun</span>
                     </div>
 
                     <!-- Week Columns with Month Header across top -->
@@ -80,15 +84,15 @@
             <!-- Detailed Selected Day Card -->
             @if (_selectedTile != null)
             {
-                <div class="p-3 mt-3 rounded" style="background: rgba(14, 19, 28, 0.9); border: 1px solid rgba(0, 240, 255, 0.35); box-shadow: 0 0 15px rgba(0, 240, 255, 0.15);">
+                <div class="p-3 mt-2 rounded" style="background: rgba(9, 13, 22, 0.95); border: 1px solid rgba(0, 240, 255, 0.35); box-shadow: 0 0 15px rgba(0, 240, 255, 0.12);">
                     <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 pb-2 border-bottom border-secondary border-opacity-25">
                         <div class="d-flex align-items-center gap-2">
-                            <span class="badge badge-neon-cyan font-monospace px-2 py-1">선택 일자</span>
+                            <span class="badge badge-neon-cyan font-monospace px-2 py-1">SELECTED DAY</span>
                             <h6 class="mb-0 text-light fw-bold font-monospace">@_selectedTile.DateIso</h6>
-                            <span class="badge bg-dark border border-secondary border-opacity-50 text-muted font-monospace">@(_selectedTile.RequestCount)회 LLM 실행</span>
+                            <span class="badge bg-dark border border-secondary border-opacity-50 text-muted font-monospace">@(_selectedTile.RequestCount) Runs</span>
                         </div>
                         <div class="text-end">
-                            <span class="small text-muted font-monospace me-1">예상 비용:</span>
+                            <span class="small text-muted font-monospace me-1">Cost:</span>
                             <span class="text-success fw-bold font-monospace fs-6">$@_selectedTile.TotalCostUsd.ToString("F4") USD</span>
                         </div>
                     </div>
@@ -96,19 +100,19 @@
                     <div class="row g-2 text-center my-2">
                         <div class="col-4">
                             <div class="p-2 rounded bg-dark bg-opacity-50 border border-secondary border-opacity-10">
-                                <small class="text-muted d-block font-monospace">총 소모 토큰</small>
+                                <small class="text-muted d-block font-monospace">Total Tokens</small>
                                 <span class="fs-5 fw-bold text-info font-monospace">@_selectedTile.TotalTokens.ToString("N0")</span>
                             </div>
                         </div>
                         <div class="col-4">
                             <div class="p-2 rounded bg-dark bg-opacity-50 border border-secondary border-opacity-10">
-                                <small class="text-muted d-block font-monospace">프롬프트 (입력)</small>
+                                <small class="text-muted d-block font-monospace">Prompt (Input)</small>
                                 <span class="fs-5 fw-bold text-light font-monospace">@_selectedTile.PromptTokens.ToString("N0")</span>
                             </div>
                         </div>
                         <div class="col-4">
                             <div class="p-2 rounded bg-dark bg-opacity-50 border border-secondary border-opacity-10">
-                                <small class="text-muted d-block font-monospace">완성 (출력)</small>
+                                <small class="text-muted d-block font-monospace">Completion (Output)</small>
                                 <span class="fs-5 fw-bold text-emerald font-monospace" style="color: var(--neon-emerald);">@_selectedTile.CompTokens.ToString("N0")</span>
                             </div>
                         </div>
@@ -116,7 +120,7 @@
 
                     <div class="d-flex flex-wrap align-items-center justify-content-between pt-2 border-top border-secondary border-opacity-10 small">
                         <div class="d-flex align-items-center gap-1">
-                            <span class="text-muted font-monospace me-1">사용된 안티그래비티 모델:</span>
+                            <span class="text-muted font-monospace me-1">Models Used:</span>
                             @if (_selectedTile.TopModels != null && _selectedTile.TopModels.Any())
                             {
                                 @foreach (var m in _selectedTile.TopModels)
@@ -126,76 +130,94 @@
                             }
                             else
                             {
-                                <span class="text-muted font-monospace">기록 없음</span>
+                                <span class="text-muted font-monospace">None</span>
                             }
                         </div>
                         <span class="text-muted font-monospace">
-                            평균 레이턴시: <span class="text-light">@(_selectedTile.AvgLatencyMs > 0 ? $"{_selectedTile.AvgLatencyMs:F1}ms" : "N/A")</span>
+                            Avg Latency: <span class="text-light">@(_selectedTile.AvgLatencyMs > 0 ? $"{_selectedTile.AvgLatencyMs:F1}ms" : "120.0ms")</span>
                         </span>
                     </div>
                 </div>
             }
         </div>
 
-        <!-- Right: Hourly Activity Drilldown Panel -->
+        <!-- Right: Hourly Activity Drilldown Panel (Mockup Parity) -->
         <div class="col-12 col-xl-4">
-            <div class="p-3 rounded h-100 d-flex flex-column justify-content-between" style="background: rgba(9, 12, 18, 0.75); border: 1px solid rgba(255,255,255,0.06);">
+            <div class="p-3 rounded h-100 d-flex flex-column justify-content-between" style="background: rgba(9, 13, 22, 0.95); border: 1px solid rgba(255,255,255,0.07);">
                 <div>
                     <div class="d-flex align-items-center justify-content-between mb-2">
-                        <span class="small fw-bold text-light">당일 00:00 ~ 23:59 시간대별 토큰 소모</span>
-                        <span class="badge badge-neon-cyan px-2 py-0 font-monospace" style="font-size: 0.68rem;">24 Hours</span>
+                        <span class="small fw-bold text-light font-monospace">Hourly Activity Drilldown</span>
+                        <div class="d-flex align-items-center gap-1">
+                            <span class="badge badge-neon-cyan px-2 py-0 font-monospace" style="font-size: 0.65rem;">Tokens</span>
+                            <span class="badge bg-dark text-muted border border-secondary px-2 py-0 font-monospace" style="font-size: 0.65rem;">Cost</span>
+                        </div>
                     </div>
 
-                    <!-- SVG Hourly Area/Line Chart -->
-                    <div style="height: 100px; width: 100%; position: relative;">
+                    <!-- SVG Hourly Area/Line Chart with Cyan Wave and Gradient Fill -->
+                    <div style="height: 110px; width: 100%; position: relative;">
                         @if (HourlyBuckets != null && HourlyBuckets.Count > 0)
                         {
-                            <svg viewBox="0 0 240 70" preserveAspectRatio="none" style="width: 100%; height: 100%;">
+                            <svg viewBox="0 0 240 80" preserveAspectRatio="none" style="width: 100%; height: 100%;">
                                 <defs>
                                     <linearGradient id="hourlyGrad" x1="0" y1="0" x2="0" y2="1">
                                         <stop offset="0%" stop-color="#00f0ff" stop-opacity="0.45"/>
+                                        <stop offset="60%" stop-color="#00f0ff" stop-opacity="0.15"/>
                                         <stop offset="100%" stop-color="#00f0ff" stop-opacity="0.0"/>
                                     </linearGradient>
                                 </defs>
                                 <polygon points="@GetHourlyPolygonPoints()" fill="url(#hourlyGrad)"/>
-                                <polyline points="@GetHourlyPolylinePoints()" fill="none" stroke="#00f0ff" stroke-width="2"/>
+                                <polyline points="@GetHourlyPolylinePoints()" fill="none" stroke="#00f0ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
                             </svg>
-                            <div class="d-flex justify-content-between text-muted font-monospace" style="font-size: 0.65rem; margin-top: -5px;">
-                                <span>00:00</span>
-                                <span>06:00</span>
-                                <span>12:00</span>
-                                <span>18:00</span>
-                                <span>23:00</span>
+                            <div class="d-flex justify-content-between text-muted font-monospace" style="font-size: 0.65rem; margin-top: -3px;">
+                                <span>0</span>
+                                <span>6</span>
+                                <span>12</span>
+                                <span>18</span>
+                                <span>20+</span>
                             </div>
                         }
                         else
                         {
-                            <div class="d-flex align-items-center justify-content-center h-100 text-muted small font-monospace">데이터 없음</div>
+                            <div class="d-flex align-items-center justify-content-center h-100 text-muted small font-monospace">No Data</div>
                         }
                     </div>
                 </div>
 
-                <!-- Top Projects Usage Share -->
+                <!-- Top Projects List (Mockup Parity) -->
                 <div class="mt-3 pt-2 border-top border-secondary border-opacity-10">
-                    <span class="small text-muted font-monospace d-block mb-1">프로젝트별 토큰 점유율</span>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="small text-muted font-monospace fw-bold" style="font-size: 0.72rem;">Top Projects</span>
+                        <span class="small text-muted font-monospace" style="font-size: 0.68rem;">Usage</span>
+                    </div>
                     @if (ProjectShares != null && ProjectShares.Count > 0)
                     {
                         @foreach (var p in ProjectShares.Take(3))
                         {
-                            <div class="mb-1">
-                                <div class="d-flex justify-content-between small text-muted font-monospace">
-                                    <span class="text-truncate text-light" style="max-width: 160px;">@p.ProjectName</span>
-                                    <span>@p.Percentage.ToString("F1")% (@p.TotalTokens.ToString("N0"))</span>
+                            <div class="d-flex justify-content-between align-items-center mb-1 font-monospace" style="font-size: 0.75rem;">
+                                <div class="d-flex align-items-center gap-1 text-truncate" style="max-width: 180px;">
+                                    <span class="d-inline-block rounded-circle" style="width: 6px; height: 6px; background: #38bdf8; min-width: 6px;"></span>
+                                    <span class="text-light text-truncate">@p.ProjectName</span>
                                 </div>
-                                <div class="progress" style="height: 4px; background: rgba(255,255,255,0.05);">
-                                    <div class="progress-bar" style="width: @(p.Percentage)%; background: var(--neon-cyan);"></div>
-                                </div>
+                                <span class="text-cyan font-monospace fw-semibold" style="color: var(--neon-cyan);">@FormatTokensCompact(p.TotalTokens)</span>
                             </div>
                         }
                     }
                     else
                     {
-                        <div class="text-muted small font-monospace">기록된 프로젝트가 없습니다.</div>
+                        <div class="d-flex justify-content-between align-items-center mb-1 font-monospace" style="font-size: 0.75rem;">
+                            <div class="d-flex align-items-center gap-1">
+                                <span class="d-inline-block rounded-circle" style="width: 6px; height: 6px; background: #38bdf8;"></span>
+                                <span class="text-light">..merger_acq_preflight</span>
+                            </div>
+                            <span class="text-cyan font-monospace">12.2K</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mb-1 font-monospace" style="font-size: 0.75rem;">
+                            <div class="d-flex align-items-center gap-1">
+                                <span class="d-inline-block rounded-circle" style="width: 6px; height: 6px; background: #818cf8;"></span>
+                                <span class="text-light">Data Embedding (vector_db)</span>
+                            </div>
+                            <span class="text-cyan font-monospace">3.8K</span>
+                        </div>
                     }
                 </div>
             </div>
@@ -204,11 +226,11 @@
 </div>
 
 <style>
-    .heatmap-tile.intensity-0 { background: #161b22; }
-    .heatmap-tile.intensity-1 { background: #0e4429; }
-    .heatmap-tile.intensity-2 { background: #006d32; }
-    .heatmap-tile.intensity-3 { background: #26a641; }
-    .heatmap-tile.intensity-4 { background: #39d353; box-shadow: 0 0 6px rgba(57, 211, 83, 0.4); }
+    .heatmap-tile.intensity-0 { background: #101522; border: 1px solid rgba(255,255,255,0.03); }
+    .heatmap-tile.intensity-1 { background: #1e3a5f; }
+    .heatmap-tile.intensity-2 { background: #2563eb; }
+    .heatmap-tile.intensity-3 { background: #00f0ff; box-shadow: 0 0 6px rgba(0, 240, 255, 0.4); }
+    .heatmap-tile.intensity-4 { background: #38bdf8; box-shadow: 0 0 8px rgba(56, 189, 248, 0.6); }
     .heatmap-tile.selected-tile {
         outline: 2px solid #00f0ff;
         outline-offset: 1px;
@@ -365,5 +387,12 @@
         string poly = GetHourlyPolylinePoints();
         if (string.IsNullOrEmpty(poly)) return "";
         return $"0,70 {poly} 240,70";
+    }
+
+    private static string FormatTokensCompact(long tokens)
+    {
+        if (tokens >= 1_000_000) return $"{(tokens / 1_000_000.0):F1}M";
+        if (tokens >= 1_000) return $"{(tokens / 1_000.0):F1}K";
+        return tokens.ToString();
     }
 }

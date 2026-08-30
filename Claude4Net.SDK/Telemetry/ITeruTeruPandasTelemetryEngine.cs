@@ -64,5 +64,25 @@ namespace Claude4Net.SDK.Telemetry
             string taskId,
             string reason = "Rejected by Master",
             CancellationToken ct = default);
+
+        Task RecordAgentActivityAsync(
+            AgentActivitySpanDto span,
+            CancellationToken ct = default);
+
+        Task<MultiAgentGanttTimelineDto> GetSessionGanttTimelineAsync(
+            string? sessionId = null,
+            CancellationToken ct = default);
+
+        Task<bool> PauseAgentTaskAsync(
+            string taskId,
+            CancellationToken ct = default);
+
+        Task<bool> RetryAgentTaskAsync(
+            string taskId,
+            CancellationToken ct = default);
+
+        Task<bool> CancelAgentTaskAsync(
+            string taskId,
+            CancellationToken ct = default);
     }
 }

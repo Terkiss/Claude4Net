@@ -5,14 +5,31 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Claude4Net.SDK;
+using Claude4Net.SDK.Skills;
 
 namespace Claude4Net.Runtime
 {
     /// <summary>
+    /// 단일 진실 공급원(SSOT) 스킬 레지스트리 서비스 인터페이스
+    /// </summary>
+    public interface ISkillRegistryService
+    {
+        IPathValidator PathValidator { get; }
+        Task LoadAsync();
+        Task SaveAsync();
+        void RegisterSkill(SkillRegistryRecord record);
+        SkillRegistryRecord? ResolveSkill(string identity);
+        void UpdateMetrics(string skillId, bool success, double score = 0);
+        IReadOnlyList<SkillRegistryRecord> ListSkills();
+        string? GetIdFromSidecar(string sourcePath);
+        string ResolveFinalPath(string path);
+    }
+
+    /// <summary>
     /// Manages and resolves the skill registry.
     /// Handles file-backed persistence, skill discovery, and quality tracking.
     /// </summary>
-    public class SkillRegistryService
+    public class SkillRegistryService : ISkillRegistryService
     {
         private static readonly JsonSerializerOptions _jsonOptions = new() { WriteIndented = true };
         private readonly string _localRegistryPath;
@@ -23,7 +40,9 @@ namespace Claude4Net.Runtime
         private readonly List<SkillRegistryRecord> _localSkills = new();
         private readonly SkillRegistryRoot _root = new();
 
-        public SkillRegistryService(string workspaceRoot)
+        public IPathValidator PathValidator { get; }
+
+        public SkillRegistryService(string workspaceRoot, IPathValidator? pathValidator = null)
         {
             if (string.IsNullOrWhiteSpace(workspaceRoot))
                 throw new ArgumentException("Workspace root is required for SkillRegistryService.");
@@ -32,6 +51,8 @@ namespace Claude4Net.Runtime
             _workspaceRootWithSeparator = _workspaceRoot.EndsWith(Path.DirectorySeparatorChar)
                 ? _workspaceRoot
                 : _workspaceRoot + Path.DirectorySeparatorChar;
+
+            PathValidator = pathValidator ?? new Skills.Claude4NetPathValidator(_workspaceRoot);
 
             string baseDir = Path.Combine(_workspaceRoot, ".claude4net");
             if (!Directory.Exists(baseDir)) Directory.CreateDirectory(baseDir);
@@ -168,7 +189,12 @@ namespace Claude4Net.Runtime
                 string globalSkillsDir = Path.GetFullPath(Path.Combine(AppState.SystemBaseDir, "skills"));
                 string globalSkillsDirWithSep = globalSkillsDir.EndsWith(Path.DirectorySeparatorChar) ? globalSkillsDir : globalSkillsDir + Path.DirectorySeparatorChar;
 
-                if (fullSourcePath.StartsWith(globalSkillsDirWithSep, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+                string globalUserSkillsDir = Path.GetFullPath(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude4net", "skills"));
+                string globalUserSkillsDirWithSep = globalUserSkillsDir.EndsWith(Path.DirectorySeparatorChar) ? globalUserSkillsDir : globalUserSkillsDir + Path.DirectorySeparatorChar;
+
+                var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+                if (fullSourcePath.StartsWith(globalSkillsDirWithSep, comparison) || fullSourcePath.StartsWith(globalUserSkillsDirWithSep, comparison))
                 {
                     isGlobal = true;
                 }
@@ -289,7 +315,15 @@ namespace Claude4Net.Runtime
             bool isUnderSystemSkills = fullPath.Equals(systemSkillsDir, comparison) ||
                                        fullPath.StartsWith(systemSkillsDirWithSeparator, comparison);
 
-            if (!isAtRoot && !isInside && !isUnderSystemSkills)
+            string globalUserSkillsDir = Path.GetFullPath(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude4net", "skills"));
+            string globalUserSkillsDirWithSeparator = globalUserSkillsDir.EndsWith(Path.DirectorySeparatorChar)
+                ? globalUserSkillsDir
+                : globalUserSkillsDir + Path.DirectorySeparatorChar;
+
+            bool isUnderGlobalUserSkills = fullPath.Equals(globalUserSkillsDir, comparison) ||
+                                           fullPath.StartsWith(globalUserSkillsDirWithSeparator, comparison);
+
+            if (!isAtRoot && !isInside && !isUnderSystemSkills && !isUnderGlobalUserSkills)
                 throw new UnauthorizedAccessException($"Path '{path}' is outside safe boundaries.");
         }
 
@@ -321,6 +355,12 @@ namespace Claude4Net.Runtime
         {
             try
             {
+                if (path.StartsWith("~/", StringComparison.Ordinal) || path.StartsWith("~\\", StringComparison.Ordinal) || path == "~")
+                {
+                    string userHome = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                    path = path == "~" ? userHome : Path.Combine(userHome, path.Substring(2));
+                }
+
                 string fullPath = Path.GetFullPath(path);
                 string root = Path.GetPathRoot(fullPath) ?? string.Empty;
                 string remaining = fullPath.Substring(root.Length);

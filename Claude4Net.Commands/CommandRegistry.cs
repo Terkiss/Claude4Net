@@ -53,12 +53,14 @@ namespace Claude4Net.Commands
             new Command { Name = "setworkspace", Description = "에이전트 도구 실행을 위한 프로젝트 루트 작업 공간 지정", Handler = FileCommands.HandleSetWorkspace },
             new Command { Name = "cd", Description = "설정된 작업 공간 내에서 하위 디렉토리 이동", Handler = FileCommands.HandleCd },
 
-            // --- [에이전트/목표/조정] ---
+            // --- [에이전트/목표/조정/트랜잭션] ---
             new Command { Name = "goal", Description = "자율 목표 에이전트 실행 (goal <목표> | show | clear) — 목표 달성 시까지 자율 수행", Handler = AgentGoalCommands.HandleGoal },
             new Command { Name = "coordinate", Description = "태스크 기획(Planning) -> 실행(Execution) -> 검증(Verification) 3단계 조정", Handler = AgentGoalCommands.HandleCoordinate },
             new Command { Name = "routine", Description = "주기적 및 이벤트 기반 루틴 관리 (list | show | add | enable | disable | delete | run)", Handler = AgentGoalCommands.HandleRoutine },
             new Command { Name = "handoff", Description = "다른 에이전트/세션 인계를 위한 핸드오프 기록 생성 및 저장", Handler = AgentGoalCommands.HandleHandoff },
             new Command { Name = "checkpoint", Description = "체크포인트 스냅샷 목록 조회 및 복원 (list | restore <id>)", Handler = AgentGoalCommands.HandleCheckpoint },
+            new Command { Name = "undo", Description = "원자적 파일 트랜잭션 롤백 (undo [tx_id] | undo list) — AI 수정 전 원본 복구", Handler = UndoCommandHandler.HandleUndo },
+            new Command { Name = "rollback", Description = "/undo 명령어의 별칭", Handler = UndoCommandHandler.HandleUndo },
 
             // --- [스펙/검증/스킬] ---
             new Command { Name = "spec", Description = "SeedSpec 요구사항 및 수락 기준 관리 (list | new | show | question | answer | criteria | lock | attach)", Handler = SpecVerifyCommands.HandleSpec },
@@ -84,5 +86,24 @@ namespace Claude4Net.Commands
         /// 명령어 이름으로 특정 명령어를 검색합니다. (접두사 '!' 또는 '/' 제외 후 비교)
         /// </summary>
         public static Command? FindCommand(string name) => _commands.Find(c => c.Name.Equals(name.TrimStart('!', '/'), StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>
+        /// 명령어를 찾아 안전하게 실행합니다.
+        /// </summary>
+        public static async Task<string> ExecuteCommandAsync(string commandName, string args, IServiceProvider sp)
+        {
+            var cmd = FindCommand(commandName);
+            if (cmd == null)
+            {
+                return $"[bold red]Unknown command:[/] {commandName}. Type 'help' for available commands.";
+            }
+
+            if (cmd.Handler == null)
+            {
+                return $"[bold red]Error:[/] Command '{commandName}' has no handler registered.";
+            }
+
+            return await cmd.Handler(args, sp);
+        }
     }
 }

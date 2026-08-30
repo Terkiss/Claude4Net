@@ -279,10 +279,25 @@ namespace Claude4Net.Runtime
             bool isAtRoot = fullPath.Equals(workspaceRootFull, comparison);
             bool isInside = fullPath.StartsWith(workspaceRootWithSeparator, comparison);
 
-            if (!isAtRoot && !isInside)
-                throw new UnauthorizedAccessException($"Path '{path}' is outside safe boundaries of current workspace.");
+            string systemBaseDirFull = _skillRegistry.ResolveFinalPath(AppState.SystemBaseDir);
+            string systemSkillsDir = Path.Combine(systemBaseDirFull, "skills");
+            string systemSkillsDirWithSeparator = systemSkillsDir.EndsWith(Path.DirectorySeparatorChar)
+                ? systemSkillsDir
+                : systemSkillsDir + Path.DirectorySeparatorChar;
 
-            // Proposals can TARGET .agents/ for improvements, but the service must never mutate them.
+            bool isUnderSystemSkills = fullPath.Equals(systemSkillsDir, comparison) ||
+                                       fullPath.StartsWith(systemSkillsDirWithSeparator, comparison);
+
+            string globalUserSkillsDir = Path.GetFullPath(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude4net", "skills"));
+            string globalUserSkillsDirWithSeparator = globalUserSkillsDir.EndsWith(Path.DirectorySeparatorChar)
+                ? globalUserSkillsDir
+                : globalUserSkillsDir + Path.DirectorySeparatorChar;
+
+            bool isUnderGlobalUserSkills = fullPath.Equals(globalUserSkillsDir, comparison) ||
+                                           fullPath.StartsWith(globalUserSkillsDirWithSeparator, comparison);
+
+            if (!isAtRoot && !isInside && !isUnderSystemSkills && !isUnderGlobalUserSkills)
+                throw new UnauthorizedAccessException($"Path '{path}' is outside safe boundaries of current workspace.");
         }
     }
 }

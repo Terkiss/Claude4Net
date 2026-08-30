@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -206,6 +206,7 @@ namespace Claude4Net.Tests
             var records = _store.GetRunRecords("concurrency-routine").ToList();
             // Should have run exactly once (concurrency limit prevented overlapping runs)
             Assert.Single(records);
+            await _scheduler.DisposeAsync();
         }
 
         [Fact]
@@ -237,6 +238,7 @@ namespace Claude4Net.Tests
             var lastRun = records.Last();
             Assert.False(lastRun.Success);
             Assert.Contains("canceled", lastRun.Error ?? "", StringComparison.OrdinalIgnoreCase);
+            await _scheduler.DisposeAsync();
         }
 
         [Fact]
@@ -255,14 +257,23 @@ namespace Claude4Net.Tests
             _scheduler.MinimumIntervalFloor = TimeSpan.FromSeconds(1);
             _scheduler.Start();
 
-            // Wait for execution to finish
-            await Task.Delay(2000);
+            // Wait for execution to finish and persist LastRun and updated NextRun
+            RoutineDefinition? loaded = null;
+            for (int i = 0; i < 50; i++)
+            {
+                await Task.Delay(200);
+                loaded = await _store.LoadAsync("persist-routine");
+                if (loaded?.LastRun != null && loaded?.NextRun != null && loaded.NextRun > loaded.LastRun)
+                {
+                    break;
+                }
+            }
 
-            var loaded = await _store.LoadAsync("persist-routine");
             Assert.NotNull(loaded);
             Assert.NotNull(loaded.LastRun);
             Assert.NotNull(loaded.NextRun);
             Assert.True(loaded.NextRun > loaded.LastRun);
+            await _scheduler.DisposeAsync();
         }
     }
 }
