@@ -266,8 +266,8 @@ Claude4Net delivers both a modern terminal user interface and an interactive web
 | Provider Identifier | Lineup (2026 Releases) | Protocol / Transport | Highlights |
 | :--- | :--- | :--- | :--- |
 | **`qwen/*`**, **`alibaba/*`** | `qwen3.8-max`, `qwen3.7-plus`, `qwen3.6-flash`, `deepseek-v4-pro`, `glm-5.2` | Alibaba Coding Plan API (SSE) | Alibaba Cloud official coding plan, multimodal & deep reasoning |
-| **`antigravity/*`** | `gemini-3.7-flash-high`, `claude-sonnet-4-6-thinking`, `gpt-oss-120b-high` | Subprocess Stdin IPC Stream | Deep Thinking, unlimited context window, harness skill sync |
-| **`google/*`** | `gemini-3.7-flash`, `gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.1-pro` | Direct Google REST API (SSE) | Ultra-fast multimodal inference, Google native grounding |
+| **`antigravity/*`** | `gemini-3.8-flash-high`, `gemini-3.7-flash-high`, `claude-sonnet-4-6-thinking`, `gpt-oss-120b-high` | Subprocess Stdin IPC Stream | Deep Thinking, unlimited context window, harness skill sync |
+| **`google/*`** | `gemini-3.8-flash`, `gemini-3.7-flash`, `gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.1-pro` | Direct Google REST API (SSE) | Ultra-fast multimodal inference, Google native grounding |
 | **`anthropic/*`** | `claude-3-7-sonnet`, `claude-3-5-sonnet`, `claude-3-5-haiku` | Direct Anthropic REST API | Extended Thinking, gold-standard tool calling, robust code generation |
 | **`glm/*`** | `glm-5.2`, `glm-4-plus`, `glm-4-flash`, `glm-4-air` | Zhipu Open REST API | High concurrency, multi-step reasoning, tool execution |
 | **`ollama/*`** | `qwen2.5-coder`, `llama3.3`, `deepseek-r1` | Local Ollama REST API | 100% offline, local GPU acceleration, zero data egress |
@@ -337,8 +337,8 @@ Claude4Net serves standard OpenAI REST API endpoints (`http://127.0.0.1:7836/v1`
         "qwen/qwen3.8-max": {
           "name": "Alibaba Qwen 3.8 Max (Coding Plan)"
         },
-        "antigravity/gemini-3.7-flash-high": {
-          "name": "Gemini 3.7 Flash (High Thinking)"
+        "antigravity/gemini-3.8-flash-high": {
+          "name": "Gemini 3.8 Flash (High Thinking)"
         },
         "antigravity/claude-sonnet-4-6-thinking": {
           "name": "Claude Sonnet 4.6 (Thinking)"

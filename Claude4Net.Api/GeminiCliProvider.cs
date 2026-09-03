@@ -431,7 +431,7 @@ Path: {wsPath}
             return "agy";
         }
 
-        private static string NormalizeAgyModel(string? model)
+        public static string NormalizeAgyModel(string? model)
         {
             if (string.IsNullOrWhiteSpace(model)) return string.Empty;
             string key = model.Trim().ToLowerInvariant();
@@ -446,6 +446,10 @@ Path: {wsPath}
 
             return key switch
             {
+                "gemini-3.8-flash-high" or "gemini 3.8 flash (high)" => "Gemini 3.8 Flash (High)",
+                "gemini-3.8-flash-medium" or "gemini-3.8-flash-med" or "gemini 3.8 flash (medium)" => "Gemini 3.8 Flash (Medium)",
+                "gemini-3.8-flash-low" or "gemini 3.8 flash (low)" => "Gemini 3.8 Flash (Low)",
+                "gemini-3.8-flash" or "gemini 3.8 flash" => "Gemini 3.8 Flash (High)",
                 "gemini-3.7-flash-high" or "gemini 3.7 flash (high)" => "Gemini 3.7 Flash (High)",
                 "gemini-3.7-flash-medium" or "gemini-3.7-flash-med" or "gemini 3.7 flash (medium)" => "Gemini 3.7 Flash (Medium)",
                 "gemini-3.7-flash-low" or "gemini 3.7 flash (low)" => "Gemini 3.7 Flash (Low)",

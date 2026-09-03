@@ -54,6 +54,8 @@ SettingsManager.ApplyPrecedence(globalConfig, options.Provider, options.Model);
 var services = new ServiceCollection();
 CliServiceRegistration.ConfigureServices(services);
 
+await using var serviceProvider = services.BuildServiceProvider();
+
 if (options.StartDashboard)
 {
     AnsiConsole.MarkupLine("[grey][[INFO]] Web Dashboard starting on http://localhost:5000...[/]");
@@ -68,8 +70,6 @@ if (options.StartDashboard)
         AnsiConsole.MarkupLine("[grey][[INFO]] CLI will continue without Dashboard.[/]");
     }
 }
-
-await using var serviceProvider = services.BuildServiceProvider();
 
 if (options.StartApi)
 {
@@ -144,10 +144,14 @@ if (options.SmokeExit)
     }
 }
 
-// Dynamic Plugin Loading
+// Dynamic Plugin Loading (direct SDK activation; YOLO mode skips trust/worker boundaries)
 string pluginsPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "plugins");
 var orchestrator = serviceProvider.GetRequiredService<ToolOrchestrator>();
 orchestrator.ReloadDynamicPlugins(pluginsPath);
+foreach (var diagnostic in orchestrator.LastPluginLoadDiagnostics)
+{
+    AnsiConsole.MarkupLine($"[yellow][[PLUGIN]] {Markup.Escape(diagnostic)}[/]");
+}
 
 // --- 2. Initialize and Start (UI Rendering) ---
 AnsiConsole.Write(new FigletText("Claude4Net").Color(Color.Orange1));

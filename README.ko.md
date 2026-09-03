@@ -265,8 +265,8 @@ Claude4Net은 개발자 메타 하네스와 프로그램 실행 런타임 간의
 | 프로바이더 접두사 | 지원 모델 (2026 최신) | 프로토콜 / 전송 방식 | 핵심 특징 |
 | :--- | :--- | :--- | :--- |
 | **`qwen/*`**, **`alibaba/*`** | `qwen3.8-max`, `qwen3.7-plus`, `qwen3.6-flash`, `deepseek-v4-pro`, `glm-5.2` | Alibaba Coding Plan API (SSE) | 알리바바 클라우드 공식 코딩 플랜, 멀티모달 & 심층 추론 |
-| **`antigravity/*`** | `gemini-3.7-flash-high`, `claude-sonnet-4-6-thinking`, `gpt-oss-120b-high` | 서브프로세스 Stdin IPC 스트림 | 심층 사고(Deep Thinking), 무제한 컨텍스트, 하네스 스킬 연동 |
-| **`google/*`** | `gemini-3.7-flash`, `gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.1-pro` | Google 공식 REST API (SSE) | 초고속 멀티모달 추론, 구글 네이티브 웹 검색 그라운딩 |
+| **`antigravity/*`** | `gemini-3.8-flash-high`, `gemini-3.7-flash-high`, `claude-sonnet-4-6-thinking`, `gpt-oss-120b-high` | 서브프로세스 Stdin IPC 스트림 | 심층 사고(Deep Thinking), 무제한 컨텍스트, 하네스 스킬 연동 |
+| **`google/*`** | `gemini-3.8-flash`, `gemini-3.7-flash`, `gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.1-pro` | Google 공식 REST API (SSE) | 초고속 멀티모달 추론, 구글 네이티브 웹 검색 그라운딩 |
 | **`anthropic/*`** | `claude-3-7-sonnet`, `claude-3-5-sonnet`, `claude-3-5-haiku` | Anthropic 공식 REST API | 확장 사고(Extended Thinking), 최고 수준의 도구 호출 능력 |
 | **`glm/*`** | `glm-5.2`, `glm-4-plus`, `glm-4-flash`, `glm-4-air` | Zhipu Open REST API | 고동시성, 다단계 에이전트 추론, 강력한 도구 실행 |
 | **`ollama/*`** | `qwen2.5-coder`, `llama3.3`, `deepseek-r1` | Local Ollama REST API | 100% 오프라인, 로컬 GPU 가속, 제로 데이터 유출 |
@@ -336,8 +336,8 @@ Claude4Net은 표준 OpenAI REST API 엔드포인트(`http://127.0.0.1:7836/v1`)
         "qwen/qwen3.8-max": {
           "name": "Alibaba Qwen 3.8 Max (Coding Plan)"
         },
-        "antigravity/gemini-3.7-flash-high": {
-          "name": "Gemini 3.7 Flash (High Thinking)"
+        "antigravity/gemini-3.8-flash-high": {
+          "name": "Gemini 3.8 Flash (High Thinking)"
         },
         "antigravity/claude-sonnet-4-6-thinking": {
           "name": "Claude Sonnet 4.6 (Thinking)"

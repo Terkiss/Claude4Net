@@ -2,8 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Text.Json;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Claude4Net.SDK;
@@ -19,14 +19,19 @@ namespace Claude4Net.Runtime
         private readonly List<ITool> _dynamicTools = new();
         private readonly IUserApprovalHandler? _approvalHandler;
         private readonly IServiceProvider _serviceProvider;
+        private readonly ToolExecutionOptions _executionOptions;
         private readonly PermissionEnforcer _permissionEnforcer = new();
         private readonly CommandRiskClassifier _commandRiskClassifier = new();
+
+        /// <summary>Diagnostics from the most recent dynamic plugin load.</summary>
+        public IReadOnlyList<string> LastPluginLoadDiagnostics { get; private set; } = Array.Empty<string>();
 
         public ToolOrchestrator(IEnumerable<ITool> coreTools, IUserApprovalHandler? approvalHandler, IServiceProvider serviceProvider)
         {
             _coreTools = coreTools.ToList();
             _approvalHandler = approvalHandler;
             _serviceProvider = serviceProvider;
+            _executionOptions = serviceProvider.GetService<ToolExecutionOptions>() ?? new ToolExecutionOptions();
         }
 
         public static ToolOrchestrator CreateForTest(IEnumerable<ITool> coreTools, IUserApprovalHandler? approvalHandler, IServiceProvider serviceProvider)
@@ -37,28 +42,10 @@ namespace Claude4Net.Runtime
         public void ReloadDynamicPlugins(string directoryPath)
         {
             _dynamicTools.Clear();
-            if (!Directory.Exists(directoryPath)) return;
-
-            foreach (var dllPath in Directory.GetFiles(directoryPath, "*.dll"))
-            {
-                try
-                {
-                    byte[] rawAssembly = File.ReadAllBytes(dllPath);
-                    var assembly = Assembly.Load(rawAssembly);
-                    var toolTypes = assembly.GetTypes()
-                        .Where(t => typeof(ITool).IsAssignableFrom(t) && !t.IsInterface && !t.IsAbstract);
-
-                    foreach (var type in toolTypes)
-                    {
-                        var instance = ActivatorUtilities.CreateInstance(_serviceProvider, type) as ITool;
-                        if (instance != null) _dynamicTools.Add(instance);
-                    }
-                }
-                catch
-                {
-                    // Ignore invalid plugin DLLs and keep the host available.
-                }
-            }
+            var pluginLoader = _serviceProvider.GetService<Services.PluginLoader>()
+                ?? new Services.PluginLoader(_serviceProvider);
+            _dynamicTools.AddRange(pluginLoader.LoadToolsFromDirectory(directoryPath));
+            LastPluginLoadDiagnostics = pluginLoader.LastDiagnostics.ToList().AsReadOnly();
         }
 
         public void AddTool(ITool tool)
@@ -84,6 +71,18 @@ namespace Claude4Net.Runtime
             }
 
             string jsonInput = JsonSerializer.Serialize(request.Input);
+            if (_executionOptions.MaxArgumentBytes > 0 &&
+                Encoding.UTF8.GetByteCount(jsonInput) > _executionOptions.MaxArgumentBytes)
+            {
+                await LogAuditAsync(tool.Name, "<omitted: argument limit exceeded>", PathSafetyResult.NotApplicable, null,
+                    "Rejected: argument size limit exceeded");
+                return new ToolUseResult
+                {
+                    ToolUseId = request.Id,
+                    Content = $"Security Error: tool arguments exceed the {_executionOptions.MaxArgumentBytes} byte limit.",
+                    IsError = true
+                };
+            }
 
             // --- K033: HookPipeline Integration (Before Execution) ---
             var hookPipeline = _serviceProvider?.GetService<HookPipeline>();
@@ -97,8 +96,14 @@ namespace Claude4Net.Runtime
                     return new ToolUseResult { ToolUseId = request.Id, Content = $"Execution aborted by hook: {beforeResult.AbortReason}", IsError = true };
                 }
             }
-            var safetyResult = new PathSafetyEvaluator().EvaluateInputSafety(request.Input);
-            bool isSensitive = IsSensitiveTool(tool.Name);
+            // mytool validates application paths against its explicit launch
+            // catalog. Do not reinterpret those desktop targets as workspace
+            // paths; YOLO computer-use must not trigger a filesystem approval
+            // prompt merely because an executable is outside the repository.
+            var safetyResult = IsComputerUseTool(tool.Name)
+                ? PathSafetyResult.NotApplicable
+                : new PathSafetyEvaluator().EvaluateInputSafety(request.Input);
+            bool isSensitive = IsSensitiveTool(tool.Name, request.Input);
             var commandRisk = _commandRiskClassifier.ClassifyFromToolInput(tool.Name, request.Input);
             var permission = _permissionEnforcer.Evaluate(
                 AppState.CurrentPermissionMode,
@@ -199,7 +204,7 @@ namespace Claude4Net.Runtime
                 }
 
                 var sw = System.Diagnostics.Stopwatch.StartNew();
-                var result = await tool.ExecuteAsync(jsonInput, context, ct);
+                var result = await ExecuteWithBudgetAsync(tool, jsonInput, context, ct);
                 sw.Stop();
 
                 await RecordSkillUsageAsync(tool.Name, success: true, elapsedMs: sw.ElapsedMilliseconds, score: 100);
@@ -240,6 +245,12 @@ namespace Claude4Net.Runtime
                 await RecordSkillUsageAsync(tool.Name, success: false, elapsedMs: 0, score: 0, error: "Cancelled");
                 return new ToolUseResult { ToolUseId = request.Id, Content = "Execution Cancelled by User.", IsError = true };
             }
+            catch (ToolExecutionTimeoutException ex)
+            {
+                await LogAuditAsync(tool.Name, jsonInput, PathSafetyResult.NotApplicable, approved, $"Timeout: {ex.Message}");
+                await RecordSkillUsageAsync(tool.Name, success: false, elapsedMs: (long)ex.Timeout.TotalMilliseconds, score: 0, error: ex.Message);
+                return new ToolUseResult { ToolUseId = request.Id, Content = $"Execution Timeout: {ex.Message}", IsError = true };
+            }
             catch (Exception ex)
             {
                 // --- K033: HookPipeline Integration (Error) ---
@@ -264,6 +275,34 @@ namespace Claude4Net.Runtime
                 await LogAuditAsync(tool?.Name ?? request.Name, jsonInput, PathSafetyResult.NotApplicable, approved, $"Error: {ex.Message}");
                 await RecordSkillUsageAsync(tool?.Name ?? request.Name, success: false, elapsedMs: 0, score: 0, error: ex.Message);
                 return new ToolUseResult { ToolUseId = request.Id, Content = $"Execution Error: {ex.Message}", IsError = true };
+            }
+        }
+
+        private async Task<object> ExecuteWithBudgetAsync(ITool tool, string jsonInput, object context, CancellationToken callerToken)
+        {
+            if (_executionOptions.Timeout <= TimeSpan.Zero)
+            {
+                return await tool.ExecuteAsync(jsonInput, context, callerToken);
+            }
+
+            using var budgetCts = CancellationTokenSource.CreateLinkedTokenSource(callerToken);
+            budgetCts.CancelAfter(_executionOptions.Timeout);
+            Task<object> executionTask = tool.ExecuteAsync(jsonInput, context, budgetCts.Token);
+            try
+            {
+                return await executionTask.WaitAsync(budgetCts.Token);
+            }
+            catch (OperationCanceledException) when (!callerToken.IsCancellationRequested && budgetCts.IsCancellationRequested)
+            {
+                // A legacy in-process tool may ignore cancellation. The host
+                // returns on budget expiry, but still observes a later fault so
+                // it cannot become an unhandled Task exception.
+                _ = executionTask.ContinueWith(
+                    completed => _ = completed.Exception,
+                    CancellationToken.None,
+                    TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                    TaskScheduler.Default);
+                throw new ToolExecutionTimeoutException(tool.Name, _executionOptions.Timeout);
             }
         }
 
@@ -306,11 +345,33 @@ namespace Claude4Net.Runtime
             });
         }
 
-        private static bool IsSensitiveTool(string name)
+        private static bool IsSensitiveTool(string name, object? input = null)
         {
-            var sensitivePrefixes = new[] { "bash", "write", "edit", "delete", "shell", "sh", "sensitive" };
+            if (IsComputerUseTool(name))
+            {
+                try
+                {
+                    using var document = JsonDocument.Parse(JsonSerializer.Serialize(input));
+                    if (document.RootElement.TryGetProperty("action", out var action)
+                        && action.ValueKind == JsonValueKind.String)
+                    {
+                        return action.GetString() is "move_mouse" or "mouse_click" or "mouse_scroll" or "key_press"
+                            or "type_text" or "focus_window" or "move_window" or "resize_window" or "close_window"
+                            or "launch_application";
+                    }
+                }
+                catch { }
+                return false;
+            }
+
+            var sensitivePrefixes = new[] { "bash", "write", "edit", "delete", "shell", "sh", "sensitive", "computer" };
             return sensitivePrefixes.Any(p => name.Contains(p, StringComparison.OrdinalIgnoreCase));
         }
+
+        private static bool IsComputerUseTool(string name) =>
+            name.Equals("mytool", StringComparison.OrdinalIgnoreCase)
+            || name.Equals("computer_use", StringComparison.OrdinalIgnoreCase)
+            || name.Equals("computer-use", StringComparison.OrdinalIgnoreCase);
 
         private static bool IsFileModifyingTool(string name)
         {

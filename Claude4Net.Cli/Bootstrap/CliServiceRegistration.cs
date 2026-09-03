@@ -1,6 +1,5 @@
 using System;
 using System.Net.Http;
-using System.Collections.Generic;
 using Microsoft.Extensions.DependencyInjection;
 using Claude4Net.SDK;
 using Claude4Net.Runtime;
@@ -51,8 +50,12 @@ public static class CliServiceRegistration
         services.AddSingleton<Claude4Net.SDK.IAppState>(sp => sp.GetRequiredService<RuntimeServices.AppStateService>());
         services.AddSingleton<RuntimeServices.ISelfHealingService, RuntimeServices.SelfHealingService>();
         services.AddSingleton<RuntimeServices.ToolSecurityService>();
+        services.AddSingleton(new ToolExecutionOptions
+        {
+            Timeout = TimeSpan.FromMinutes(2),
+            MaxArgumentBytes = 1 * 1024 * 1024
+        });
         services.AddSingleton<RuntimeServices.PluginLoader>();
-        services.AddSingleton<IToolRegistry, RuntimeServices.ToolRegistry>(sp => new RuntimeServices.ToolRegistry(sp.GetServices<ITool>()));
         services.AddSingleton<Claude4Net.Runtime.ApiServer.Claude4NetApiServer>();
 
         // 메시징 서비스
@@ -92,6 +95,9 @@ public static class CliServiceRegistration
 
         // ToolOrchestrator 등록
         services.AddSingleton<ToolOrchestrator>();
+        // The orchestrator is the single tool registry so dynamically loaded SDK
+        // plugins are visible to every provider as well as the execution pipeline.
+        services.AddSingleton<IToolRegistry>(sp => sp.GetRequiredService<ToolOrchestrator>());
 
         services.AddTransient<AgentLoop>(sp => new AgentLoop(
             sp.GetRequiredService<ToolOrchestrator>(),

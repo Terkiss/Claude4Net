@@ -917,6 +917,8 @@ namespace Claude4Net.Tests
             Assert.Equal(1_000_000, Claude4Net.Api.GeminiProvider.ResolveGeminiContextLimit("gemini-2.0-flash"));
             Assert.Equal(1_000_000, Claude4Net.Api.GeminiProvider.ResolveGeminiContextLimit("gemini-2.5-flash"));
             Assert.Equal(1_000_000, Claude4Net.Api.GeminiProvider.ResolveGeminiContextLimit("gemini-1.5-flash-8b"));
+            Assert.Equal(1_000_000, Claude4Net.Api.GeminiProvider.ResolveGeminiContextLimit("gemini-3.7-flash"));
+            Assert.Equal(1_000_000, Claude4Net.Api.GeminiProvider.ResolveGeminiContextLimit("gemini-3.8-flash"));
 
             // Legacy Gemini 1.0 Pro
             Assert.Equal(32_768, Claude4Net.Api.GeminiProvider.ResolveGeminiContextLimit("gemini-1.0-pro"));

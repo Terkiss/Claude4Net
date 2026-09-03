@@ -265,8 +265,8 @@ Claude4Netは開発者メタハーネスと実行時データ領域の間で**�
 | プロバイダー接頭辞 | 対応モデル (2026年最新) | プロトコル / 転送方式 | 主な特徴 |
 | :--- | :--- | :--- | :--- |
 | **`qwen/*`**, **`alibaba/*`** | `qwen3.8-max`, `qwen3.7-plus`, `qwen3.6-flash`, `deepseek-v4-pro`, `glm-5.2` | Alibaba Coding Plan API (SSE) | アリババクラウド公式コーディングプラン、マルチモーダル＆深層推論 |
-| **`antigravity/*`** | `gemini-3.7-flash-high`, `claude-sonnet-4-6-thinking`, `gpt-oss-120b-high` | サブプロセス Stdin IPC ストリーム | 深層思考(Deep Thinking)、無制限コンテキスト、ハーネススキル連携 |
-| **`google/*`** | `gemini-3.7-flash`, `gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.1-pro` | Google 公式 REST API (SSE) | 超高速マルチモーダル推論、Google ネイティブ検索グラウンディング |
+| **`antigravity/*`** | `gemini-3.8-flash-high`, `gemini-3.7-flash-high`, `claude-sonnet-4-6-thinking`, `gpt-oss-120b-high` | サブプロセス Stdin IPC ストリーム | 深層思考(Deep Thinking)、無制限コンテキスト、ハーネススキル連携 |
+| **`google/*`** | `gemini-3.8-flash`, `gemini-3.7-flash`, `gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.1-pro` | Google 公式 REST API (SSE) | 超高速マルチモーダル推論、Google ネイティブ検索グラウンディング |
 | **`anthropic/*`** | `claude-3-7-sonnet`, `claude-3-5-sonnet`, `claude-3-5-haiku` | Anthropic 公式 REST API | 拡張思考(Extended Thinking)、業界最高水準のツール呼び出し能力 |
 | **`glm/*`** | `glm-5.2`, `glm-4-plus`, `glm-4-flash`, `glm-4-air` | Zhipu Open REST API | 高並行処理、多段階エージェント推論、堅牢なツール実行 |
 | **`ollama/*`** | `qwen2.5-coder`, `llama3.3`, `deepseek-r1` | Local Ollama REST API | 100% オフライン、ローカル GPU 加速、データ漏洩ゼロ |
@@ -336,8 +336,8 @@ Claude4Netは標準 OpenAI REST API エンドポイント(`http://127.0.0.1:7836
         "qwen/qwen3.8-max": {
           "name": "Alibaba Qwen 3.8 Max (Coding Plan)"
         },
-        "antigravity/gemini-3.7-flash-high": {
-          "name": "Gemini 3.7 Flash (High Thinking)"
+        "antigravity/gemini-3.8-flash-high": {
+          "name": "Gemini 3.8 Flash (High Thinking)"
         },
         "antigravity/claude-sonnet-4-6-thinking": {
           "name": "Claude Sonnet 4.6 (Thinking)"

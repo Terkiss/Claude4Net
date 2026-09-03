@@ -12,11 +12,28 @@ public class MarkupCell(string markup) : HistoryCell
 {
     public string MarkupText { get; } = markup;
 
-    public override string ToPlainText() => Markup.Remove(MarkupText);
+    public override string ToPlainText()
+    {
+        try
+        {
+            return Markup.Remove(MarkupText);
+        }
+        catch
+        {
+            return MarkupText;
+        }
+    }
 
     public override IRenderable GetRenderable()
     {
-        // Trusted markup from internal commands
-        return new Markup(MarkupText);
+        // Trusted markup from internal commands, with graceful fallback for malformed tags
+        try
+        {
+            return new Markup(MarkupText);
+        }
+        catch
+        {
+            return new Text(MarkupText);
+        }
     }
 }

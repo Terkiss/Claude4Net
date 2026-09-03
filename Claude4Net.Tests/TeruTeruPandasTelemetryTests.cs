@@ -20,6 +20,10 @@ namespace Claude4Net.Tests
             double costFlash = engine.CalculateCost("gemini-3.7-flash", 100_000, 50_000);
             Assert.Equal(0.03, costFlash, 4);
 
+            // Gemini 3.8 Flash: 1M prompt = $0.10, 1M comp = $0.40
+            double costFlash38 = engine.CalculateCost("gemini-3.8-flash", 100_000, 50_000);
+            Assert.Equal(0.03, costFlash38, 4);
+
             // Claude 3.7 Sonnet: 1M prompt = $3.00, 1M comp = $15.00
             double costSonnet = engine.CalculateCost("claude-3-7-sonnet", 10_000, 2_000);
             Assert.Equal(0.06, costSonnet, 4);
@@ -27,6 +31,16 @@ namespace Claude4Net.Tests
             // DeepSeek-V3: 1M prompt = $0.14, 1M comp = $0.28
             double costDeepSeek = engine.CalculateCost("deepseek-v3", 1_000_000, 1_000_000);
             Assert.Equal(0.42, costDeepSeek, 4);
+        }
+
+        [Fact]
+        public void GeminiCliProvider_Normalizes_Gemini38FlashModels()
+        {
+            Assert.Equal("Gemini 3.8 Flash (High)", Claude4Net.Api.GeminiCliProvider.NormalizeAgyModel("gemini-3.8-flash-high"));
+            Assert.Equal("Gemini 3.8 Flash (High)", Claude4Net.Api.GeminiCliProvider.NormalizeAgyModel("antigravity/gemini-3.8-flash-high"));
+            Assert.Equal("Gemini 3.8 Flash (Medium)", Claude4Net.Api.GeminiCliProvider.NormalizeAgyModel("gemini-3.8-flash-medium"));
+            Assert.Equal("Gemini 3.8 Flash (Low)", Claude4Net.Api.GeminiCliProvider.NormalizeAgyModel("gemini-3.8-flash-low"));
+            Assert.Equal("Gemini 3.8 Flash (High)", Claude4Net.Api.GeminiCliProvider.NormalizeAgyModel("gemini-3.8-flash"));
         }
 
         [Fact]

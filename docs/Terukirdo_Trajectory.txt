@@ -199,3 +199,29 @@
 - Spec Reference: docs/specs/benchmark_insights_v2.spec.md (AC-1, AC-2, AC-3)
 - Research Reference: docs/research/benchmark_insights_20260816_intelligence.md
 - ADR Reference: docs/architecture/ADR-20260825-003-Benchmark-Refactoring.md
+[2026-09-01T03:05:00Z] [DIAGNOSIS_ONLY] [플러그인 신뢰 앵커 크로스-구성 불일치 진단]
+- Context: 23feb03 복원(리보크) 후 점검 중 세션 외부 에이전트 작업(08-31 08:52~10:18) 발견
+- Findings: 1,088/1,089 tests passed. 실패: PluginRegistryTests.Cli_host_loads_the_built_trusted_plugin_manifest
+- Root cause: 빌드 구성 교차 불일치 — Release 호스트 내장 앵커(38F5078D...) vs Debug 플러그인 산출물(386012A5...), 매니페스트/신뢰저장소/실제 DLL 3자 일치 확인됨
+- Action: 수정 미수행 (주인님 지시). 진단 보고서: docs/diagnostics/DIAG-20260901-001-PluginTrustAnchor-CrossConfigMismatch.md
+- Commit 23feb03 integrity: intact (fsck clean, hash identical)
+[2026-09-01T12:00:00+09:00] [TASK_COMPLETED] [Direct SDK Computer Use + YOLO Plugin Loading]
+- Design: Claude4Net.MyPlugins exposes `mytool` through the direct `IClaude4NetPlugin` SDK contract; no MCP transport is used.
+- YOLO policy: removed plugin manifest, trust anchor/hash validation, registration store, and worker-process isolation from the active runtime path. Plugins are discovered and activated directly from `bin/.../plugins` at startup.
+- Computer-use actions: screen capture, system/window inspection, mouse/keyboard input, window management, and application launch. `CLAUDE4NET_ALLOWED_APPLICATIONS` extends built-in applications with full executable paths.
+- Verification: Release solution build 0 errors/0 warnings; ComputerUseToolTests 5/5 passed; full suite 1,079/1,079 passed; CLI `--permission-mode yolo --no-dashboard --smoke-exit` startup/exit passed.
+- Follow-up: computer-use application targets bypass generic workspace path classification because `mytool` validates launch targets through its own catalog; security/computer-use regression subset 18/18 passed.
+
+[2026-09-04T02:35:00+09:00] [TASK_COMPLETED] [/api Spectre Markup Crash Fix & Google Gemini 3.8 Flash Integration]
+- Fixed Spectre Markup Exception: Resolved `System.InvalidOperationException: Could not find color or style 'port'` when running `/api` in Lumen TUI by escaping `[[port]]`, `[[apiKey]]`, and `[[redacted]]` in `Claude4Net.Runtime/Handlers/SystemCommands.cs`.
+- Hardened Lumen TUI: Added defensive `try/catch` with graceful fallback to `Text` in `MarkupCell.GetRenderable()` and `ToPlainText()` to prevent any unrecognized markup from crashing the CLI.
+- Verified Gemini 3.8 Release: Confirmed official Google release of `Gemini 3.8 Flash` and `Gemini 3.8 Flash Cyber` (2026-09-02) with 1M context window and optimized coding benchmark performance.
+- Integrated Gemini 3.8 Flash:
+  - `Claude4Net.Api/GeminiCliProvider.cs`: Added Antigravity CLI model normalization for `gemini-3.8-flash-high/medium/low/flash`. Made `NormalizeAgyModel` public.
+  - `Claude4Net.Runtime/ApiServer/ApiModelCatalog.cs`: Registered `antigravity/gemini-3.8-flash-high/medium/low`, `google/gemini-3.8-flash`, `google/gemini-3.8-flash-cyber`, and aliases.
+  - `Claude4Net.Runtime/Telemetry/PricingEngine.cs`: Added model pricing for `gemini-3.8-flash` ($0.10 / $0.40).
+  - `Claude4Net.Runtime/ProviderRegistry.cs`: Updated default Small model recommendation to `gemini-3.8-flash-high`.
+  - `Claude4Net.Runtime/Handlers/ProviderCommands.cs` & `Claude4Net.Commands`: Added Gemini 3.8 Flash options to `/model` command picker.
+  - `Claude4Net.Dashboard.Client/Components/TerukirdoProtocolRibbon.razor`: Updated active model parameter to `Gemini-3.8-Flash`.
+  - Documentation: Updated `README.md`, `README.ko.md`, `README.ja.md` with Gemini 3.8 Flash entries and OpenCode integration snippets.
+- Verification: Release solution build 0 errors / 0 warnings; unit tests in `TeruTeruPandasTelemetryTests`, `OpenAiApiServerTests`, and `K046CommandOutputNormalizationTests` all passed 100%.

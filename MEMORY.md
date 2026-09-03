@@ -1,6 +1,16 @@
 # Terukirdo Memory Ledger
 
 ## Current Status
+- **👑 [/api 마크업 크래시 해결 및 Google Gemini 3.8 Flash 전면 반영] (2026-09-04) — 0 Errors, 0 Warnings**:
+  1. `/api` 마크업 예외 수정: `SystemCommands.HandleApi`의 `[port]`, `[apiKey]`, `[redacted]`를 `[[...]]`로 이스케이프하고 `MarkupCell`에 `try-catch` 폴백 방어 로직을 추가하여 CLI 프로세스 크래시 원천 방지.
+  2. 2026-09-02 출시된 Google `Gemini 3.8 Flash` 및 `Gemini 3.8 Flash Cyber` 라인업을 플랫폼 전반에 탑재:
+     - `GeminiCliProvider`: Antigravity CLI 모델 정규화 (`gemini-3.8-flash-high/medium/low/flash`) 및 `NormalizeAgyModel` 공개.
+     - `ApiModelCatalog`: `:7836` OpenAI 호환 엔드포인트에 `antigravity/gemini-3.8-flash-high`, `google/gemini-3.8-flash`, `google/gemini-3.8-flash-cyber` 및 별칭 등록.
+     - `PricingEngine`: 1M당 $0.10/$0.40 단가 등록.
+     - `ProviderRegistry`: Antigravity 추천 Small 모델을 `gemini-3.8-flash-high`로 갱신.
+     - `ProviderCommands` (`/model`): 대화형 모델 선택 메뉴에 Gemini 3.8 Flash 옵션 추가.
+     - 문서: `README.md`, `README.ko.md`, `README.ja.md` 3개 국어 문서 동기화.
+  - Release 솔루션 빌드: **0 Errors, 0 Warnings**. 관련 단위/통합 테스트 전수 통과.
 - **👑 [20260816-인사이트 벤치마크 반영 완료] Core Run Contract & Command SSOT 단일화 (2026-08-25) — 1,074개 테스트 100% 무결점**:
   1. `AgentRun` Contract & Lifecycle (`Claude4Net.SDK/Run/`) : 8단계 결정론적 상태 전이 머신 (`Created -> Planning -> AwaitingApproval -> Executing -> Verifying -> Completed/Rejected/Failed/Cancelled`), 불변 가드, 이벤트 단조 증가 시퀀스 번호 강제.
   2. `CommandRegistry` & Handlers SSOT (`Claude4Net.Commands/Handlers/`) : 분산되어 있던 명령 핸들러(`AgentControlCommands` 등)를 `Claude4Net.Commands` 단일 원천으로 통합 및 `ExecuteCommandAsync` 전역 안전 실행 파이프라인 구축.

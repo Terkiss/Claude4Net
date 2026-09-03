@@ -23,7 +23,9 @@ namespace Claude4Net.Runtime.Telemetry
         {
             _pricingTable = new ConcurrentDictionary<string, ModelPricing>(StringComparer.OrdinalIgnoreCase)
             {
-                // Google Gemini 3.7 Series
+                // Google Gemini 3.8 & 3.7 Series
+                ["gemini-3.8-flash"] = new ModelPricing { PromptCostPer1M = 0.10, CompCostPer1M = 0.40 },
+                ["gemini-3.8-flash-cyber"] = new ModelPricing { PromptCostPer1M = 0.10, CompCostPer1M = 0.40 },
                 ["gemini-3.7-flash"] = new ModelPricing { PromptCostPer1M = 0.10, CompCostPer1M = 0.40 },
                 ["gemini-3.7-pro"]   = new ModelPricing { PromptCostPer1M = 1.25, CompCostPer1M = 5.00 },
                 ["gemini-3.1-flash-lite-preview"] = new ModelPricing { PromptCostPer1M = 0.075, CompCostPer1M = 0.30 },

@@ -85,6 +85,9 @@ internal sealed class ApiModelCatalog
             list.AddRange(new[]
             {
                 // Primary IDs with clear Antigravity prefix
+                "antigravity/gemini-3.8-flash-high",
+                "antigravity/gemini-3.8-flash-medium",
+                "antigravity/gemini-3.8-flash-low",
                 "antigravity/gemini-3.7-flash-high",
                 "antigravity/gemini-3.7-flash-medium",
                 "antigravity/gemini-3.7-flash-low",
@@ -101,6 +104,9 @@ internal sealed class ApiModelCatalog
                 "antigravity/gpt-oss-120b-high",
                 "antigravity/gpt-oss-120b-medium",
                 // Backward compatibility aliases
+                "gemini-3.8-flash-high",
+                "gemini-3.8-flash-medium",
+                "gemini-3.8-flash-low",
                 "gemini-3.7-flash-high",
                 "gemini-3.7-flash-medium",
                 "gemini-3.7-flash-low",
@@ -116,6 +122,9 @@ internal sealed class ApiModelCatalog
                 "claude-opus-4-6-thinking",
                 "gpt-oss-120b-high",
                 "gpt-oss-120b-medium",
+                "Gemini 3.8 Flash (High)",
+                "Gemini 3.8 Flash (Medium)",
+                "Gemini 3.8 Flash (Low)",
                 "Gemini 3.7 Flash (High)",
                 "Gemini 3.7 Flash (Medium)",
                 "Gemini 3.7 Flash (Low)",
@@ -138,6 +147,8 @@ internal sealed class ApiModelCatalog
             list.AddRange(new[]
             {
                 // Primary IDs with clear Google API prefix
+                "google/gemini-3.8-flash",
+                "google/gemini-3.8-flash-cyber",
                 "google/gemini-3.7-flash",
                 "google/gemini-3.6-flash",
                 "google/gemini-3.5-flash",
@@ -150,6 +161,8 @@ internal sealed class ApiModelCatalog
                 "google/gemini-1.5-pro",
                 "google/gemini-1.5-flash",
                 // Backward compatibility aliases
+                "gemini-3.8-flash",
+                "gemini-3.8-flash-cyber",
                 "gemini-3.7-flash",
                 "gemini-3.6-flash",
                 "gemini-3.5-flash",

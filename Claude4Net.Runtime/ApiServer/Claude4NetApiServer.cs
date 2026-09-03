@@ -1224,7 +1224,11 @@ namespace Claude4Net.Runtime.ApiServer
             // GET /api/v1/tools
             app.MapGet("/api/v1/tools", () =>
             {
-                var tools = _serviceProvider.GetServices<ITool>().Select(t => new ToolItemDto
+                // Read through the SDK registry so first-class dynamic plugins are
+                // visible alongside the host's built-in tools.
+                var registeredTools = _serviceProvider.GetService<IToolRegistry>()?.GetTools()
+                    ?? _serviceProvider.GetServices<ITool>().ToList();
+                var tools = registeredTools.Select(t => new ToolItemDto
                 {
                     Name = t.Name,
                     Description = t.Description,

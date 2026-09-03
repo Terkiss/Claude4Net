@@ -46,6 +46,25 @@ namespace Claude4Net.SDK
     }
 
     /// <summary>
+    /// A Claude4Net plugin is a direct SDK extension point that contributes tools
+    /// to the host. No MCP transport or secondary process boundary is involved.
+    /// </summary>
+    public interface IClaude4NetPlugin
+    {
+        /// <summary>Stable identifier used for diagnostics and registration.</summary>
+        string Id { get; }
+
+        /// <summary>Human-readable plugin name.</summary>
+        string Name { get; }
+
+        /// <summary>Plugin version reported by the host.</summary>
+        string Version { get; }
+
+        /// <summary>Creates the tools exposed by this plugin.</summary>
+        IEnumerable<ITool> CreateTools(IServiceProvider serviceProvider);
+    }
+
+    /// <summary>
     /// ?�용???�인???�요???�업???�??처리 ?�터?�이?�입?�다.
     /// </summary>
     public interface IUserApprovalHandler

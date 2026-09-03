@@ -55,14 +55,17 @@ namespace Claude4Net.Runtime.Handlers
                 var modelsMap = new Dictionary<string, (string Provider, string ModelId)>
                 {
                     // Antigravity CLI (Local Agent - OAuth)
-                    { "[cyan][[Antigravity]][/] Gemini 3.7 Flash (Medium)", ("antigravity-cli", "Gemini 3.7 Flash (Medium)") },
+                    { "[cyan][[Antigravity]][/] Gemini 3.8 Flash (High)", ("antigravity-cli", "Gemini 3.8 Flash (High)") },
+                    { "[cyan][[Antigravity]][/] Gemini 3.8 Flash (Medium)", ("antigravity-cli", "Gemini 3.8 Flash (Medium)") },
+                    { "[cyan][[Antigravity]][/] Gemini 3.8 Flash (Low)", ("antigravity-cli", "Gemini 3.8 Flash (Low)") },
                     { "[cyan][[Antigravity]][/] Gemini 3.7 Flash (High)", ("antigravity-cli", "Gemini 3.7 Flash (High)") },
+                    { "[cyan][[Antigravity]][/] Gemini 3.7 Flash (Medium)", ("antigravity-cli", "Gemini 3.7 Flash (Medium)") },
                     { "[cyan][[Antigravity]][/] Gemini 3.7 Flash (Low)", ("antigravity-cli", "Gemini 3.7 Flash (Low)") },
-                    { "[cyan][[Antigravity]][/] Gemini 3.6 Flash (Medium)", ("antigravity-cli", "Gemini 3.6 Flash (Medium)") },
                     { "[cyan][[Antigravity]][/] Gemini 3.6 Flash (High)", ("antigravity-cli", "Gemini 3.6 Flash (High)") },
+                    { "[cyan][[Antigravity]][/] Gemini 3.6 Flash (Medium)", ("antigravity-cli", "Gemini 3.6 Flash (Medium)") },
                     { "[cyan][[Antigravity]][/] Gemini 3.6 Flash (Low)", ("antigravity-cli", "Gemini 3.6 Flash (Low)") },
-                    { "[cyan][[Antigravity]][/] Gemini 3.5 Flash (Medium)", ("antigravity-cli", "Gemini 3.5 Flash (Medium)") },
                     { "[cyan][[Antigravity]][/] Gemini 3.5 Flash (High)", ("antigravity-cli", "Gemini 3.5 Flash (High)") },
+                    { "[cyan][[Antigravity]][/] Gemini 3.5 Flash (Medium)", ("antigravity-cli", "Gemini 3.5 Flash (Medium)") },
                     { "[cyan][[Antigravity]][/] Gemini 3.5 Flash (Low)", ("antigravity-cli", "Gemini 3.5 Flash (Low)") },
                     { "[cyan][[Antigravity]][/] Gemini 3.1 Pro (High)", ("antigravity-cli", "Gemini 3.1 Pro (High)") },
                     { "[cyan][[Antigravity]][/] Gemini 3.1 Pro (Low)", ("antigravity-cli", "Gemini 3.1 Pro (Low)") },
@@ -72,6 +75,8 @@ namespace Claude4Net.Runtime.Handlers
                     { "[cyan][[Antigravity]][/] GPT-OSS 120B (Medium)", ("antigravity-cli", "GPT-OSS 120B (Medium)") },
 
                     // Google Gemini (Native API - API Key)
+                    { "[yellow][[Google Gemini]][/] gemini-3.8-flash", ("gemini", "gemini-3.8-flash") },
+                    { "[yellow][[Google Gemini]][/] gemini-3.8-flash-cyber", ("gemini", "gemini-3.8-flash-cyber") },
                     { "[yellow][[Google Gemini]][/] gemini-3.7-flash", ("gemini", "gemini-3.7-flash") },
                     { "[yellow][[Google Gemini]][/] gemini-3.6-flash", ("gemini", "gemini-3.6-flash") },
                     { "[yellow][[Google Gemini]][/] gemini-3.5-flash", ("gemini", "gemini-3.5-flash") },

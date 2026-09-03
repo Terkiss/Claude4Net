@@ -146,7 +146,7 @@ namespace Claude4Net.Runtime.Handlers
                 case "start":
                     if (apiServer.IsRunning)
                     {
-                        return $"[yellow]API Server is already running on[/] [cyan]{apiServer.Url}[/] (Key: [cyan][redacted][/])";
+                        return $"[yellow]API Server is already running on[/] [cyan]{apiServer.Url}[/] (Key: [cyan][[redacted]][/])";
                     }
 
                     ApiStartOptionsParseResult parsedStart = ParseApiStartOptions(parts);
@@ -182,12 +182,12 @@ namespace Claude4Net.Runtime.Handlers
                     if (apiServer.IsRunning)
                     {
                         return $"[bold green]API Server Status: RUNNING[/] on [cyan]{apiServer.Url}[/]\n" +
-                               $"Bearer Auth Key: [cyan][redacted][/]\n" +
+                               $"Bearer Auth Key: [cyan][[redacted]][/]\n" +
                                $"Active Provider: [cyan]{AppState.ActiveProvider}[/], Model: [cyan]{AppState.ActiveModel}[/]";
                     }
                     else
                     {
-                        return "[bold grey]API Server Status: STOPPED[/]. Use [cyan]/api on [port] [apiKey][/] to start.";
+                        return "[bold grey]API Server Status: STOPPED[/]. Use [cyan]/api on [[port]] [[apiKey]][/] to start.";
                     }
             }
         }

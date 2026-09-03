@@ -143,6 +143,57 @@ namespace Claude4Net.Tests
         }
 
         [Fact]
+        public void MarkupCell_MalformedMarkup_FallsBackGracefullyToText()
+        {
+            // Cell containing unknown Spectre tag
+            var cell = new MarkupCell("Unknown tag [invalidtag]here[/]");
+
+            // Should not throw, but fall back to Text
+            var renderable = cell.GetRenderable();
+            Assert.IsType<Text>(renderable);
+
+            // ToPlainText cleans tags if possible, or returns original
+            var plainText = cell.ToPlainText();
+            Assert.Equal("Unknown tag here", plainText);
+        }
+
+        [Fact]
+        public async Task LumenCliApp_ApiCommand_ConvertsToMarkupCell_AndRendersWithoutCrashing()
+        {
+            var services = new ServiceCollection();
+            var brokerMock = new Mock<IInputBroker>();
+            var routerMock = new Mock<ISmartRouter>();
+            var approvalMock = new Mock<IUserApprovalHandler>();
+            var embeddingMock = new Mock<IEmbeddingProvider>();
+
+            services.AddSingleton(brokerMock.Object);
+            services.AddSingleton(routerMock.Object);
+            services.AddSingleton(approvalMock.Object);
+            services.AddSingleton(embeddingMock.Object);
+            services.AddSingleton<Claude4Net.Runtime.ApiServer.Claude4NetApiServer>();
+
+            var sp = services.BuildServiceProvider();
+            services.AddSingleton(ToolOrchestrator.CreateForTest(new List<ITool>(), approvalMock.Object, sp));
+            var fullSp = services.BuildServiceProvider();
+
+            var app = new LumenCliApp(fullSp);
+            var cts = new CancellationTokenSource();
+
+            // Act: execute /api command (status when stopped)
+            await app.HandleInputAsync("/api", cts);
+
+            // Assert
+            Assert.Equal(2, app._observer.State.History.Count);
+            var cell = Assert.IsType<MarkupCell>(app._observer.State.History[1]);
+            Assert.Contains("API Server Status: STOPPED", cell.MarkupText);
+
+            // Verify GetRenderable() parses markup without throwing 'Could not find color or style'
+            var renderable = cell.GetRenderable();
+            Assert.NotNull(renderable);
+            Assert.IsType<Markup>(renderable);
+        }
+
+        [Fact]
         public void AssistantResponseCell_UntrustedText_IsEscaped()
         {
             // Untrusted text from LLM/User

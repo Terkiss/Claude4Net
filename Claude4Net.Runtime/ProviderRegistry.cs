@@ -320,7 +320,7 @@ namespace Claude4Net.Runtime
                 TransportKind = "cli",
                 DefaultModels = new ProviderDefaultModels
                 {
-                    Small = "gemini-3.7-flash-high",
+                    Small = "gemini-3.8-flash-high",
                     Large = "gemini-3.1-pro-high"
                 },
                 Capabilities = new ProviderCapabilities
