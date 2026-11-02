@@ -1,6 +1,8 @@
 using System;
 using System.Threading.Tasks;
 using Claude4Net.SDK;
+using Claude4Net.SDK.Actors;
+using Claude4Net.Runtime.Actors;
 using Claude4Net.Cli.Ui.Events;
 using Claude4Net.Cli.Ui.Rendering;
 
@@ -70,5 +72,30 @@ public class LumenRunObserver(LumenRenderer renderer, LumenState initialState) :
             // Fail-safe: State reduction or rendering errors should not crash the core loop.
             Console.Error.WriteLine($"[LumenUI Error] Error updating state or rendering: {ex.Message}");
         }
+    }
+
+    /// <summary>
+    /// Attaches the background WorkerAgentTask observer hub to route worker events to Lumen TUI cells.
+    /// </summary>
+    public IDisposable AttachObserverHub(AgentRunObserverHub hub)
+    {
+        return hub.Subscribe(workerEvt =>
+        {
+            LumenEvent? uiEvt = workerEvt.Type switch
+            {
+                WorkerEventType.Started => new SubagentRunEvent(workerEvt.WorkerId, workerEvt.Role, workerEvt.Payload ?? "", "Running"),
+                WorkerEventType.MilestoneCompleted => new SubagentRunEvent(workerEvt.WorkerId, workerEvt.Role, "", "Completed", workerEvt.Payload),
+                WorkerEventType.Failed => new SubagentRunEvent(workerEvt.WorkerId, workerEvt.Role, "", "Failed", workerEvt.Payload),
+                WorkerEventType.Cancelled => new SubagentRunEvent(workerEvt.WorkerId, workerEvt.Role, "", "Cancelled", workerEvt.Payload),
+                _ => null
+            };
+
+            if (uiEvt != null)
+            {
+                UpdateState(uiEvt);
+            }
+
+            return Task.CompletedTask;
+        });
     }
 }

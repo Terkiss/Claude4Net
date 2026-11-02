@@ -30,12 +30,12 @@ namespace Claude4Net.Runtime
         private IAgentEventStore CurrentEventStore => new FileAgentEventStore(AppState.CurrentCwd ?? Directory.GetCurrentDirectory());
         private readonly IAgentEventBroadcaster? _broadcaster;
         private readonly IAgentRunObserver _observer;
-        
+
         private readonly RAGService _rag;
         private readonly TelemetryService _telemetry;
         private readonly ISelfHealingService _selfHealing;
         private readonly IAppState _appState;
-        
+
         private AgentSessionStore? _sessionStore;
         private long _currentVersion = 0;
         private readonly OscillationDetector _oscillationDetector = new();
@@ -45,16 +45,16 @@ namespace Claude4Net.Runtime
         private int _lastTurnToolCallCount = 0;
 
         public AgentLoop(
-            ToolOrchestrator orchestrator, 
-            IServiceProvider serviceProvider, 
-            IInputBroker broker, 
-            ISmartRouter router, 
+            ToolOrchestrator orchestrator,
+            IServiceProvider serviceProvider,
+            IInputBroker broker,
+            ISmartRouter router,
             RAGService rag,
             TelemetryService telemetry,
             ISelfHealingService selfHealing,
             IAppState appState,
-            IEmbeddingProvider? embedding = null, 
-            IAgentEventBroadcaster? broadcaster = null, 
+            IEmbeddingProvider? embedding = null,
+            IAgentEventBroadcaster? broadcaster = null,
             IAgentRunObserver? observer = null)
         {
             _orchestrator = orchestrator;
@@ -71,13 +71,13 @@ namespace Claude4Net.Runtime
         }
 
         public static AgentLoop CreateForTest(
-            ToolOrchestrator orchestrator, 
-            IServiceProvider serviceProvider, 
-            IInputBroker broker, 
-            ISmartRouter router, 
+            ToolOrchestrator orchestrator,
+            IServiceProvider serviceProvider,
+            IInputBroker broker,
+            ISmartRouter router,
             IAppState appState,
-            IEmbeddingProvider? embedding = null, 
-            IAgentEventBroadcaster? broadcaster = null, 
+            IEmbeddingProvider? embedding = null,
+            IAgentEventBroadcaster? broadcaster = null,
             IAgentRunObserver? observer = null)
         {
             return new AgentLoop(orchestrator, serviceProvider, broker, router, new RAGService(embedding), new TelemetryService(), new Claude4Net.Runtime.Services.SelfHealingService(), appState, embedding, broadcaster, observer);
@@ -167,7 +167,20 @@ namespace Claude4Net.Runtime
                             if (willContinue)
                             {
                                 string shortId = AppState.ActiveGoal.Id.Length >= 8 ? AppState.ActiveGoal.Id[..8] : AppState.ActiveGoal.Id;
-                                AnsiConsole.MarkupLine($"[grey]⏩ [Goal #{shortId}] Auto-advancing to turn {AppState.ActiveGoal.TurnCount}...[/]");
+                                AnsiConsole.MarkupLine($"[grey]⏩ [Goal #{shortId}] Auto-advancing to turn {AppState.ActiveGoal.TurnCount}/{(AppState.ActiveGoal.MaxTurns > 0 ? AppState.ActiveGoal.MaxTurns.ToString() : "∞")}...[/]");
+                            }
+                            else if (AppState.ActiveGoal != null)
+                            {
+                                if (AppState.ActiveGoal.Status == GoalStatus.Stopped)
+                                {
+                                    AnsiConsole.MarkupLine($"\n[bold yellow]⏱️ [[Goal Budget Reached]] 최대 턴 수({AppState.ActiveGoal.MaxTurns}턴)에 도달하여 목표 수행이 일시 정지되었습니다.[/]");
+                                    GoalDispatcher.Stop();
+                                }
+                                else if (AppState.ActiveGoal.Status == GoalStatus.Failed)
+                                {
+                                    AnsiConsole.MarkupLine($"\n[bold red]⚠️ [[Goal Stalled]] 연속으로 진척이 없어({AppState.ActiveGoal.MaxNoProgressTurns}턴 연속) 자율 루프가 중단되었습니다.[/]");
+                                    GoalDispatcher.Stop();
+                                }
                             }
                         }
                     }
@@ -289,15 +302,22 @@ namespace Claude4Net.Runtime
 
                     string turnPrompt = isFirstTurn ? currentPrompt : "Proceed based on previous tool results.";
 
-                    if (!isFirstTurn && (provider.Name == "gemini" || provider.Name == "gemini-cli"))
+                    if (!isFirstTurn && (provider.Name == "gemini" || provider.Name == "gemini-cli" || provider.Name == "qwen" || provider.Name == "alibaba"))
                     {
                         turnPrompt = "";
                     }
+
+                    bool isInsideThinking = false;
 
                     await foreach (var evt in provider.StreamQueryAsync(turnPrompt, model: model, ct: ct))
                     {
                         if (evt.Type == LLMStreamEventType.TextDelta && !string.IsNullOrEmpty(evt.Delta))
                         {
+                            if (_observer is NullAgentRunObserver && isInsideThinking)
+                            {
+                                Console.Write("**\n");
+                                isInsideThinking = false;
+                            }
                             if (turnTextBuilder.Length == 0 && _observer is NullAgentRunObserver) Console.WriteLine();
                             if (_observer is NullAgentRunObserver) Console.Write(evt.Delta);
                             turnTextBuilder.Append(evt.Delta);
@@ -305,11 +325,24 @@ namespace Claude4Net.Runtime
                         }
                         else if (evt.Type == LLMStreamEventType.ThinkingDelta)
                         {
-                            if (_observer is NullAgentRunObserver) Console.Write(".");
+                            if (_observer is NullAgentRunObserver)
+                            {
+                                if (!isInsideThinking)
+                                {
+                                    Console.Write("**");
+                                    isInsideThinking = true;
+                                }
+                                Console.Write(evt.Delta);
+                            }
                             await ReportAsync(new ThinkingDeltaEvent(evt.Delta));
                         }
                         else if (evt.Type == LLMStreamEventType.ToolCallStart && evt.ToolCall != null)
                         {
+                            if (_observer is NullAgentRunObserver && isInsideThinking)
+                            {
+                                Console.Write("**\n");
+                                isInsideThinking = false;
+                            }
                             if (_observer is NullAgentRunObserver) Console.Write("!");
                             toolCalls.Add(evt.ToolCall);
                         }
@@ -320,6 +353,11 @@ namespace Claude4Net.Runtime
                                 if (!toolCalls.Any(existing => existing.Id == tc.Id)) toolCalls.Add(tc);
                             }
                         }
+                    }
+                    if (_observer is NullAgentRunObserver && isInsideThinking)
+                    {
+                        Console.Write("**\n");
+                        isInsideThinking = false;
                     }
                     if (_observer is NullAgentRunObserver) Console.WriteLine();
 

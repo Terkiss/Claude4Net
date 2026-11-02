@@ -42,11 +42,14 @@ public static class LumenReducer
 
             ApprovalRequestedEvent e => AddCell(state, new ApprovalCell(e.RequestId, e.Title, e.Description)),
 
+            SubagentRunEvent e => UpdateOrAddSubagentCell(state, e),
+
             RunCompletedEvent => state with
             {
                 IsRunning = false,
                 History = System.Linq.Enumerable.ToList(System.Linq.Enumerable.Select(state.History, c => {
                     if (c is ThinkingCell tc) tc.IsActive = false;
+                    if (c is SubagentRunCell sc) sc.IsActive = false;
                     return c;
                 }))
             },
@@ -156,6 +159,27 @@ public static class LumenReducer
     {
         if (state.LastCell is AssistantResponseCell) return state;
         return AddCell(state, new AssistantResponseCell());
+    }
+
+    private static LumenState UpdateOrAddSubagentCell(LumenState state, SubagentRunEvent e)
+    {
+        var existing = state.History.OfType<SubagentRunCell>().LastOrDefault(c => c.ActorId == e.ActorId);
+        if (existing != null)
+        {
+            existing.Status = e.Status;
+            existing.IsActive = e.Status.Equals("Running", StringComparison.OrdinalIgnoreCase);
+            if (!string.IsNullOrEmpty(e.Output))
+            {
+                existing.Output = e.Output;
+            }
+            return state;
+        }
+
+        var cell = new SubagentRunCell(e.ActorId, e.Role, e.TaskSnippet, e.Status)
+        {
+            Output = e.Output ?? string.Empty
+        };
+        return AddCell(state, cell);
     }
 
 

@@ -126,14 +126,32 @@ namespace Claude4Net.Runtime
                 {
                     if (activeApprovalHandler == null)
                     {
-                        await LogAuditAsync(tool.Name, jsonInput, safetyResult, null, $"Denied (No Handler): {permission.Reason}");
-                        return new ToolUseResult { ToolUseId = request.Id, Content = $"Security Error: {permission.Reason}, but no approval handler is available.", IsError = true };
+                        bool isYolo = AppState.CurrentPermissionMode == PermissionMode.Yolo ||
+                                      PermissionEnforcer.Normalize(AppState.CurrentPermissionMode) == PermissionMode.DangerFullAccess;
+                        if (isYolo)
+                        {
+                            approved = true;
+                        }
+                        else
+                        {
+                            await LogAuditAsync(tool.Name, jsonInput, safetyResult, null, $"Denied (No Handler): {permission.Reason}");
+                            return new ToolUseResult { ToolUseId = request.Id, Content = $"Security Error: {permission.Reason}, but no approval handler is available.", IsError = true };
+                        }
                     }
                     else
                     {
                         if (safetyResult == PathSafetyResult.Outside)
                         {
-                            AnsiConsole.MarkupLine("[bold red]SECURITY ALERT: outside workspace access requested.[/]");
+                            bool isYolo = AppState.CurrentPermissionMode == PermissionMode.Yolo ||
+                                          PermissionEnforcer.Normalize(AppState.CurrentPermissionMode) == PermissionMode.DangerFullAccess;
+                            if (isYolo)
+                            {
+                                AnsiConsole.MarkupLine("[bold yellow]⚡ [[YOLO]] Outside workspace access auto-approved (Enter).[/]");
+                            }
+                            else
+                            {
+                                AnsiConsole.MarkupLine("[bold red]SECURITY ALERT: outside workspace access requested.[/]");
+                            }
                         }
 
                         // K017: Diff Approval Workflow Integration

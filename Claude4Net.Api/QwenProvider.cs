@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Linq;
+using System.Diagnostics;
 using Claude4Net.SDK;
 
 namespace Claude4Net.Api
@@ -333,8 +334,8 @@ namespace Claude4Net.Api
             var finalMessages = new List<object> { systemMsg };
             finalMessages.AddRange(_messageHistory);
 
-            // 도구 정의
-            var tools = _toolRegistry.GetTools();
+            // 도구 정의 (알파벳순 정렬로 바이트 단위 Prefix 캐시 무결성 보장)
+            var tools = _toolRegistry.GetTools()?.OrderBy(t => t.Name).ToList();
             var qwenTools = new List<object>();
             if (tools != null)
             {
@@ -350,7 +351,8 @@ namespace Claude4Net.Api
                 model = actualModel,
                 messages = finalMessages,
                 tools = qwenTools.Any() ? qwenTools : null,
-                stream = true
+                stream = true,
+                stream_options = new { include_usage = true }
             };
 
             var jsonOptions = new JsonSerializerOptions
@@ -401,11 +403,33 @@ namespace Claude4Net.Api
                     continue;
                 }
 
-                if (!chunk.TryGetProperty("choices", out var choices) || choices.GetArrayLength() == 0)
+                // DashScope Prompt Cache 사용량 통계 추출
+                if (chunk.TryGetProperty("usage", out var usageProp) && usageProp.ValueKind == JsonValueKind.Object)
+                {
+                    int cachedTokens = 0;
+                    if (usageProp.TryGetProperty("prompt_tokens_details", out var ptd) && ptd.ValueKind == JsonValueKind.Object && ptd.TryGetProperty("cached_tokens", out var cat) && cat.ValueKind == JsonValueKind.Number)
+                    {
+                        cachedTokens = cat.GetInt32();
+                    }
+                    else if (usageProp.TryGetProperty("cached_tokens", out var directCat) && directCat.ValueKind == JsonValueKind.Number)
+                    {
+                        cachedTokens = directCat.GetInt32();
+                    }
+
+                    if (cachedTokens > 0)
+                    {
+                        Trace.WriteLine($"[QwenProvider] DashScope Prompt Cache Hit: {cachedTokens} tokens.");
+                    }
+                }
+
+                if (!chunk.TryGetProperty("choices", out var choices) || choices.ValueKind != JsonValueKind.Array || choices.GetArrayLength() == 0)
                     continue;
 
                 var choice = choices[0];
-                if (!choice.TryGetProperty("delta", out var delta))
+                if (choice.ValueKind != JsonValueKind.Object)
+                    continue;
+
+                if (!choice.TryGetProperty("delta", out var delta) || delta.ValueKind != JsonValueKind.Object)
                     continue;
 
                 // Thinking / Reasoning Content 처리 (qwen3.8-max, qwen3.7-max, deepseek-v4-pro, glm-5.2)
@@ -431,12 +455,14 @@ namespace Claude4Net.Api
                 }
 
                 // 도구 호출 누적
-                if (delta.TryGetProperty("tool_calls", out var toolCalls))
+                if (delta.TryGetProperty("tool_calls", out var toolCalls) && toolCalls.ValueKind == JsonValueKind.Array)
                 {
                     toolCalled = true;
                     foreach (var tc in toolCalls.EnumerateArray())
                     {
-                        int index = tc.TryGetProperty("index", out var idx) ? idx.GetInt32() : 0;
+                        if (tc.ValueKind != JsonValueKind.Object) continue;
+
+                        int index = tc.TryGetProperty("index", out var idx) && idx.ValueKind == JsonValueKind.Number ? idx.GetInt32() : 0;
                         if (!toolCallsBuilder.ContainsKey(index))
                         {
                             toolCallsBuilder[index] = (string.Empty, string.Empty, new System.Text.StringBuilder());
@@ -444,15 +470,15 @@ namespace Claude4Net.Api
 
                         var current = toolCallsBuilder[index];
 
-                        if (tc.TryGetProperty("id", out var idProp))
+                        if (tc.TryGetProperty("id", out var idProp) && idProp.ValueKind == JsonValueKind.String)
                             current.id = idProp.GetString() ?? current.id;
 
-                        if (tc.TryGetProperty("function", out var func))
+                        if (tc.TryGetProperty("function", out var func) && func.ValueKind == JsonValueKind.Object)
                         {
-                            if (func.TryGetProperty("name", out var nameProp))
+                            if (func.TryGetProperty("name", out var nameProp) && nameProp.ValueKind == JsonValueKind.String)
                                 current.name = nameProp.GetString() ?? current.name;
 
-                            if (func.TryGetProperty("arguments", out var argsProp))
+                            if (func.TryGetProperty("arguments", out var argsProp) && argsProp.ValueKind == JsonValueKind.String)
                                 current.args.Append(argsProp.GetString());
                         }
 

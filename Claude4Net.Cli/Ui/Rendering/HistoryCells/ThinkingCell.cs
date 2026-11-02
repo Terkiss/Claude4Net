@@ -11,7 +11,7 @@ public class ThinkingCell(string? initialThought = null) : HistoryCell
 
     public string Content => _buffer.ToString();
 
-    public bool IsExpanded { get; set; } = false; // Collapsed by default
+    public bool IsExpanded { get; set; } = true; // Expanded by default so thinking content is immediately visible
     public bool IsActive { get; set; } = true;
 
     public override void AppendDelta(string delta)
@@ -19,21 +19,16 @@ public class ThinkingCell(string? initialThought = null) : HistoryCell
         _buffer.Append(delta);
     }
 
-    public override string ToPlainText() => $"Thinking: {Content}";
+    public override string ToPlainText() => $"**{Content}**";
 
     public override IRenderable GetRenderable()
     {
-        var content = string.IsNullOrWhiteSpace(Content) ? "..." : Content;
-        var lineCount = content.Split('\n').Length;
+        var raw = Content;
+        var trimmed = string.IsNullOrWhiteSpace(raw) ? string.Empty : raw.Trim();
+        var lineCount = string.IsNullOrEmpty(trimmed) ? 0 : trimmed.Split('\n').Length;
 
         // Parse theme colors safely
         var thinkingColor = LumenTheme.ThinkingColor;
-        var borderColor = Color.Grey35;
-        try
-        {
-            borderColor = Style.Parse(LumenTheme.BorderColor).Foreground;
-        }
-        catch { }
 
         if (!IsExpanded)
         {
@@ -50,14 +45,24 @@ public class ThinkingCell(string? initialThought = null) : HistoryCell
             }
         }
 
-        // Expanded view
-        string headerText = IsActive ? " - THOUGHT (Thinking...) " : $" - THOUGHT ({lineCount} lines) ";
-        return new Panel(new Markup($"[{thinkingColor}]{Markup.Escape(content)}[/]"))
+        // Expanded view: formatted as **내용** as requested
+        if (IsActive)
         {
-            Header = new PanelHeader(headerText),
-            Border = BoxBorder.Rounded,
-            BorderStyle = new Style(foreground: borderColor),
-            Padding = new Padding(1, 0, 1, 0)
-        };
+            string[] frames = new[] { "⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏" };
+            int frameIdx = Math.Abs((int)((DateTime.UtcNow.Ticks / 1000000) % frames.Length));
+            if (string.IsNullOrEmpty(trimmed))
+            {
+                return new Markup($"[{thinkingColor}]+ {frames[frameIdx]} [bold]**Thinking...**[/][/]");
+            }
+            return new Markup($"[{thinkingColor}]+ {frames[frameIdx]} [bold]**{Markup.Escape(trimmed)}**[/][/]");
+        }
+        else
+        {
+            if (string.IsNullOrEmpty(trimmed))
+            {
+                return new Markup($"[{thinkingColor}][bold]**{Markup.Escape("[사고 완료]")}**[/][/]");
+            }
+            return new Markup($"[{thinkingColor}][bold]**{Markup.Escape(trimmed)}**[/][/]");
+        }
     }
 }

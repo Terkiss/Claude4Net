@@ -46,10 +46,14 @@ namespace Claude4Net.Api
         {
             _baseUrl = baseUrl ?? Environment.GetEnvironmentVariable("ANTHROPIC_BASE_URL") ?? "https://api.anthropic.com";
             _httpClient = httpClient;
-            
+
             if (!_httpClient.DefaultRequestHeaders.Contains("anthropic-version"))
             {
                 _httpClient.DefaultRequestHeaders.Add("anthropic-version", "2023-06-01");
+            }
+            if (!_httpClient.DefaultRequestHeaders.Contains("anthropic-beta"))
+            {
+                _httpClient.DefaultRequestHeaders.Add("anthropic-beta", "prompt-caching-2024-07-31");
             }
             if (!_httpClient.DefaultRequestHeaders.Contains("User-Agent"))
             {

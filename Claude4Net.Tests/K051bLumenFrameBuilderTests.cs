@@ -110,7 +110,7 @@ public class K051bLumenFrameBuilderTests
         var frame = _builder.Build(state, metrics, "", 0);
 
         var footer = frame.Lines.Last().Text;
-        Assert.StartsWith("[RUNNING]", footer);
+        Assert.Contains("RUNNING", footer);
     }
 
     [Fact]
@@ -194,7 +194,7 @@ public class K051bLumenFrameBuilderTests
 
         var footer = frame.Lines.Last().Text;
         Assert.Equal(5, TerminalText.DisplayWidth(footer));
-        Assert.Contains("[RUN", footer);
+        Assert.Contains("RU", footer);
     }
 
     [Fact]

@@ -15,10 +15,10 @@ public class AssistantResponseCell : HistoryCell
         _buffer.Append(delta);
     }
 
-    public override string ToPlainText() => $"Assistant: {Content}";
+    public override string ToPlainText() => $"🎀테르키르도♥ : {Content}";
 
     public override IRenderable GetRenderable()
     {
-        return new Markup($"[{LumenTheme.AssistantColor}]ASSISTANT:[/] {Markup.Escape(Content)}");
+        return new Markup($"[{LumenTheme.AssistantColor}]🎀테르키르도♥ :[/] {Markup.Escape(Content)}");
     }
 }

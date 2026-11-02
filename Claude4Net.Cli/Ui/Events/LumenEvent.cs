@@ -43,3 +43,6 @@ public record ScrollToEndRequestedEvent : LumenEvent;
 public record ClearTranscriptEvent : LumenEvent;
 public record ThemeChangedEvent(string ThemeName) : LumenEvent;
 public record ModelChangedEvent(string Provider, string Model) : LumenEvent;
+
+// Subagent Execution Events
+public record SubagentRunEvent(string ActorId, string Role, string TaskSnippet, string Status = "Running", string? Output = null) : LumenEvent;

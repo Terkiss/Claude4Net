@@ -8,6 +8,8 @@ namespace Claude4Net.Runtime.Telemetry
     {
         public double PromptCostPer1M { get; set; }
         public double CompCostPer1M { get; set; }
+        public double? CacheCreationCostPer1M { get; set; }
+        public double? CacheReadCostPer1M { get; set; }
     }
 
     /// <summary>
@@ -39,11 +41,11 @@ namespace Claude4Net.Runtime.Telemetry
                 ["antigravity-deepcoder"]   = new ModelPricing { PromptCostPer1M = 3.00, CompCostPer1M = 15.00 },
 
                 // Anthropic Claude 3.7 & 3.5 Series
-                ["claude-3-7-sonnet"] = new ModelPricing { PromptCostPer1M = 3.00, CompCostPer1M = 15.00 },
-                ["claude-3-7-opus"]   = new ModelPricing { PromptCostPer1M = 15.00, CompCostPer1M = 75.00 },
-                ["claude-3-5-sonnet"] = new ModelPricing { PromptCostPer1M = 3.00, CompCostPer1M = 15.00 },
-                ["claude-3-5-haiku"]  = new ModelPricing { PromptCostPer1M = 0.80, CompCostPer1M = 4.00 },
-                ["claude-3-opus"]     = new ModelPricing { PromptCostPer1M = 15.00, CompCostPer1M = 75.00 },
+                ["claude-3-7-sonnet"] = new ModelPricing { PromptCostPer1M = 3.00, CompCostPer1M = 15.00, CacheCreationCostPer1M = 3.75, CacheReadCostPer1M = 0.30 },
+                ["claude-3-7-opus"]   = new ModelPricing { PromptCostPer1M = 15.00, CompCostPer1M = 75.00, CacheCreationCostPer1M = 18.75, CacheReadCostPer1M = 1.50 },
+                ["claude-3-5-sonnet"] = new ModelPricing { PromptCostPer1M = 3.00, CompCostPer1M = 15.00, CacheCreationCostPer1M = 3.75, CacheReadCostPer1M = 0.30 },
+                ["claude-3-5-haiku"]  = new ModelPricing { PromptCostPer1M = 0.80, CompCostPer1M = 4.00, CacheCreationCostPer1M = 1.00, CacheReadCostPer1M = 0.08 },
+                ["claude-3-opus"]     = new ModelPricing { PromptCostPer1M = 15.00, CompCostPer1M = 75.00, CacheCreationCostPer1M = 18.75, CacheReadCostPer1M = 1.50 },
 
                 // DeepSeek Series
                 ["deepseek-v3"] = new ModelPricing { PromptCostPer1M = 0.14, CompCostPer1M = 0.28 },
@@ -76,17 +78,19 @@ namespace Claude4Net.Runtime.Telemetry
             };
         }
 
-        public void RegisterModelPricing(string model, double promptCostPer1M, double compCostPer1M)
+        public void RegisterModelPricing(string model, double promptCostPer1M, double compCostPer1M, double? cacheCreationCost = null, double? cacheReadCost = null)
         {
             _pricingTable[model] = new ModelPricing
             {
                 PromptCostPer1M = promptCostPer1M,
-                CompCostPer1M = compCostPer1M
+                CompCostPer1M = compCostPer1M,
+                CacheCreationCostPer1M = cacheCreationCost,
+                CacheReadCostPer1M = cacheReadCost
             };
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public double CalculateCost(string? model, int promptTokens, int compTokens)
+        public double CalculateCost(string? model, int promptTokens, int compTokens, int cacheCreationTokens = 0, int cacheReadTokens = 0)
         {
             if (string.IsNullOrWhiteSpace(model))
             {
@@ -107,10 +111,15 @@ namespace Claude4Net.Runtime.Telemetry
                 pricing = new ModelPricing { PromptCostPer1M = 1.00, CompCostPer1M = 3.00 };
             }
 
-            double promptCost = (promptTokens / 1_000_000.0) * pricing.PromptCostPer1M;
+            double createCostPer1M = pricing.CacheCreationCostPer1M ?? (pricing.PromptCostPer1M * 1.25);
+            double readCostPer1M = pricing.CacheReadCostPer1M ?? (pricing.PromptCostPer1M * 0.10);
+
+            double basePromptCost = (promptTokens / 1_000_000.0) * pricing.PromptCostPer1M;
+            double createCost = (cacheCreationTokens / 1_000_000.0) * createCostPer1M;
+            double readCost = (cacheReadTokens / 1_000_000.0) * readCostPer1M;
             double compCost = (compTokens / 1_000_000.0) * pricing.CompCostPer1M;
 
-            return Math.Round(promptCost + compCost, 6);
+            return Math.Round(basePromptCost + createCost + readCost + compCost, 6);
         }
     }
 }

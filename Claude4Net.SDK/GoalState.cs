@@ -23,14 +23,14 @@ namespace Claude4Net.SDK
         /// <summary>실행된 턴 수</summary>
         public int TurnCount { get; set; } = 0;
 
-        /// <summary>최대 허용 턴 수 (예산). 0 = 무제한</summary>
-        public int MaxTurns { get; init; } = 25;
+        /// <summary>최대 허용 턴 수 (예산). 0 = 무제한 (기본 150턴)</summary>
+        public int MaxTurns { get; init; } = 150;
 
         /// <summary>진행 없이 연속으로 종료된 턴 수 (무한 루프 방지용)</summary>
         public int NoProgressCount { get; set; } = 0;
 
         /// <summary>진행 없이 허용할 최대 연속 턴 수. 이 값을 초과하면 자동 정지</summary>
-        public int MaxNoProgressTurns { get; init; } = 3;
+        public int MaxNoProgressTurns { get; init; } = 5;
 
         /// <summary>마지막 턴에서 실행된 도구 호출 수 (의미 있는 작업 판단용)</summary>
         public int LastTurnToolCallCount { get; set; } = 0;

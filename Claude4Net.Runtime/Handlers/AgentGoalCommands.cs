@@ -61,8 +61,8 @@ namespace Claude4Net.Runtime.Handlers
                 return Task.FromResult("No active goal to clear.");
             }
 
-            // !goal <objective> — 새 목표 설정
-            int maxTurns = 25;
+            // !goal <objective> — 새 목표 설정 (기본 최대 150턴 자율 완수 루프)
+            int maxTurns = 150;
             string objective = trimmed;
 
             // --max=N 옵션 파싱

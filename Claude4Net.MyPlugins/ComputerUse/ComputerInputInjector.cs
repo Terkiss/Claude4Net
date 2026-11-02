@@ -30,7 +30,7 @@ internal static class ComputerInputInjector
 
     internal static (int X, int Y) GetMousePosition()
     {
-        return GetCursorPos(out var point) ? (point.X, point.Y) : throw new InvalidOperationException("Unable to read cursor position.");
+        return GetCursorPos(out var point) ? (point.X, point.Y) : (0, 0);
     }
 
     internal static void MoveMouse(int x, int y, int durationMs, CancellationToken cancellationToken)

@@ -3,11 +3,14 @@ using Claude4Net.Api;
 using Claude4Net.SDK;
 using Claude4Net.Runtime;
 using Moq;
+using Moq.Protected;
 using System;
 using System.Net.Http;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Claude4Net.Tests
@@ -70,6 +73,7 @@ namespace Claude4Net.Tests
         [Fact]
         public void QwenProvider_ContextLimit_IsDefault()
         {
+            AppState.ActiveModel = null!;
             var provider = new QwenProvider(new HttpClient(), _mockToolRegistry.Object);
             Assert.Equal(QwenProvider.DefaultContextWindowSize, provider.ContextLimit);
         }
@@ -218,6 +222,42 @@ namespace Claude4Net.Tests
             Assert.Equal(QwenProvider.DefaultEndpoint, descriptor.Endpoint);
             Assert.Equal(QwenProvider.DefaultSmallModel, descriptor.DefaultModels.Small);
             Assert.Equal(QwenProvider.DefaultLargeModel, descriptor.DefaultModels.Large);
+        }
+
+        [Fact]
+        public async Task QwenProvider_StreamQueryAsync_HandlesNullUsageAndNonObjectChunksGracefully()
+        {
+            var sseContent = "data: {\"id\":\"chatcmpl-1\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\"생각 중...\"},\"finish_reason\":null}],\"usage\":null}\n\n" +
+                             "data: {\"id\":\"chatcmpl-1\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"안녕하세요!\"},\"finish_reason\":null}],\"usage\":null}\n\n" +
+                             "data: {\"id\":\"chatcmpl-1\",\"choices\":[],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15}}\n\n" +
+                             "data: [DONE]\n\n";
+
+            var handlerMock = new Mock<HttpMessageHandler>(MockBehavior.Strict);
+            handlerMock
+               .Protected()
+               .Setup<Task<HttpResponseMessage>>(
+                  "SendAsync",
+                  ItExpr.IsAny<HttpRequestMessage>(),
+                  ItExpr.IsAny<CancellationToken>()
+               )
+               .ReturnsAsync(new HttpResponseMessage()
+               {
+                   StatusCode = System.Net.HttpStatusCode.OK,
+                   Content = new StringContent(sseContent)
+               });
+
+            var httpClient = new HttpClient(handlerMock.Object);
+            var provider = new QwenProvider(httpClient, _mockToolRegistry.Object);
+
+            var events = new List<LLMStreamEvent>();
+            await foreach (var evt in provider.StreamQueryAsync("안녕", "qwen3.8-max"))
+            {
+                events.Add(evt);
+            }
+
+            Assert.Contains(events, e => e.Type == LLMStreamEventType.TextDelta && e.Delta == "생각 중...");
+            Assert.Contains(events, e => e.Type == LLMStreamEventType.TextDelta && e.Delta == "안녕하세요!");
+            Assert.Contains(events, e => e.Type == LLMStreamEventType.Completed);
         }
     }
 }

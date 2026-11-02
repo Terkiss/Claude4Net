@@ -351,11 +351,22 @@ namespace Claude4Net.Runtime.ApiServer
             }
 
             if (string.Equals(uri.Host, "localhost", StringComparison.OrdinalIgnoreCase)) return true;
-            return IPAddress.TryParse(uri.Host, out IPAddress? address) && IPAddress.IsLoopback(address);
+            if (string.Equals(uri.Host, "gpt.dotge.net", StringComparison.OrdinalIgnoreCase) || uri.Host.EndsWith(".dotge.net", StringComparison.OrdinalIgnoreCase)) return true;
+            return IPAddress.TryParse(uri.Host, out IPAddress? address) && (IPAddress.IsLoopback(address) || address.Equals(IPAddress.Any));
         }
 
-        private static string FormatAddressForUrl(string address) =>
-            address.Contains(':', StringComparison.Ordinal) ? $"[{address}]" : address;
+        private static string FormatAddressForUrl(string address)
+        {
+            if (address == "0.0.0.0" || address == IPAddress.Any.ToString())
+            {
+                return "127.0.0.1";
+            }
+            if (address == "::" || address == "[::]" || address == IPAddress.IPv6Any.ToString())
+            {
+                return "::1";
+            }
+            return address.Contains(':', StringComparison.Ordinal) ? $"[{address}]" : address;
+        }
 
         private static Task WriteErrorAsync(
             HttpContext context,
@@ -1168,6 +1179,252 @@ namespace Claude4Net.Runtime.ApiServer
             };
             app.MapPost("/v1/chat/completions", handleChatCompletions);
             app.MapPost("/api/v1/chat/completions", handleChatCompletions);
+
+            // POST /v1/images/generations & /api/v1/images/generations
+            Func<HttpContext, Task<IResult>> handleImageGenerations = async (HttpContext context) =>
+            {
+                ImageGenerationApiRequest? request;
+                try
+                {
+                    request = await JsonSerializer.DeserializeAsync<ImageGenerationApiRequest>(
+                        context.Request.Body,
+                        _jsonOptions,
+                        context.RequestAborted);
+                }
+                catch (JsonException)
+                {
+                    return InvalidJsonError();
+                }
+
+                if (request == null || string.IsNullOrWhiteSpace(request.Prompt))
+                {
+                    return Results.BadRequest(new
+                    {
+                        error = new
+                        {
+                            message = "The 'prompt' field is required.",
+                            type = "invalid_request_error",
+                            param = "prompt",
+                            code = "missing_required_parameter"
+                        }
+                    });
+                }
+
+                var imageService = _serviceProvider.GetService<IImageGenerationService>()
+                    ?? new AgyImageGenerationService();
+
+                var uploadedImages = new List<(string FileName, byte[] Data)>();
+                var referencedPaths = new List<string>();
+
+                var rawImages = new List<string>();
+                if (!string.IsNullOrWhiteSpace(request.Image)) rawImages.Add(request.Image);
+                if (request.Images != null) rawImages.AddRange(request.Images);
+
+                foreach (var raw in rawImages)
+                {
+                    if (string.IsNullOrWhiteSpace(raw)) continue;
+                    if (raw.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase) && raw.Contains(";base64,"))
+                    {
+                        try
+                        {
+                            int commaIdx = raw.IndexOf(',');
+                            string base64 = raw[(commaIdx + 1)..];
+                            byte[] bytes = Convert.FromBase64String(base64);
+                            uploadedImages.Add(($"img_{Guid.NewGuid():N}.png", bytes));
+                        }
+                        catch { }
+                    }
+                    else if (File.Exists(raw))
+                    {
+                        referencedPaths.Add(raw);
+                    }
+                    else
+                    {
+                        try
+                        {
+                            byte[] bytes = Convert.FromBase64String(raw);
+                            uploadedImages.Add(($"img_{Guid.NewGuid():N}.png", bytes));
+                        }
+                        catch { }
+                    }
+                }
+
+                var options = new ImageGenerationOptions
+                {
+                    Prompt = request.Prompt,
+                    Model = request.Model ?? "antigravity/generate_image",
+                    N = request.N ?? 1,
+                    Size = request.Size ?? "1024x1024",
+                    ResponseFormat = request.ResponseFormat ?? "url",
+                    ImagePaths = referencedPaths,
+                    UploadedImages = uploadedImages
+                };
+
+                string baseUrl = $"{context.Request.Scheme}://{context.Request.Host}";
+                var result = await imageService.GenerateAsync(options, baseUrl, context.RequestAborted);
+                return Results.Ok(result);
+            };
+            app.MapPost("/v1/images/generations", handleImageGenerations);
+            app.MapPost("/api/v1/images/generations", handleImageGenerations);
+
+            // POST /v1/images/edits & /api/v1/images/edits
+            Func<HttpContext, Task<IResult>> handleImageEdits = async (HttpContext context) =>
+            {
+                string? prompt = null;
+                string? model = null;
+                int n = 1;
+                string size = "1024x1024";
+                string responseFormat = "url";
+                var uploadedImages = new List<(string FileName, byte[] Data)>();
+                var referencedPaths = new List<string>();
+
+                if (context.Request.HasFormContentType)
+                {
+                    var form = await context.Request.ReadFormAsync(context.RequestAborted);
+                    prompt = form["prompt"].ToString();
+                    model = form["model"].ToString();
+                    if (int.TryParse(form["n"].ToString(), out int parsedN)) n = parsedN;
+                    if (!string.IsNullOrWhiteSpace(form["size"].ToString())) size = form["size"].ToString();
+                    if (!string.IsNullOrWhiteSpace(form["response_format"].ToString())) responseFormat = form["response_format"].ToString();
+
+                    foreach (var file in form.Files)
+                    {
+                        if (file.Length > 0)
+                        {
+                            using var ms = new MemoryStream();
+                            await file.CopyToAsync(ms, context.RequestAborted);
+                            uploadedImages.Add((file.FileName, ms.ToArray()));
+                        }
+                    }
+                }
+                else
+                {
+                    ImageGenerationApiRequest? request;
+                    try
+                    {
+                        request = await JsonSerializer.DeserializeAsync<ImageGenerationApiRequest>(
+                            context.Request.Body,
+                            _jsonOptions,
+                            context.RequestAborted);
+                    }
+                    catch (JsonException)
+                    {
+                        return InvalidJsonError();
+                    }
+
+                    if (request != null)
+                    {
+                        prompt = request.Prompt;
+                        model = request.Model;
+                        if (request.N.HasValue) n = request.N.Value;
+                        if (!string.IsNullOrWhiteSpace(request.Size)) size = request.Size;
+                        if (!string.IsNullOrWhiteSpace(request.ResponseFormat)) responseFormat = request.ResponseFormat;
+
+                        var rawImages = new List<string>();
+                        if (!string.IsNullOrWhiteSpace(request.Image)) rawImages.Add(request.Image);
+                        if (request.Images != null) rawImages.AddRange(request.Images);
+
+                        foreach (var raw in rawImages)
+                        {
+                            if (string.IsNullOrWhiteSpace(raw)) continue;
+                            if (raw.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase) && raw.Contains(";base64,"))
+                            {
+                                try
+                                {
+                                    int commaIdx = raw.IndexOf(',');
+                                    string base64 = raw[(commaIdx + 1)..];
+                                    byte[] bytes = Convert.FromBase64String(base64);
+                                    uploadedImages.Add(($"img_{Guid.NewGuid():N}.png", bytes));
+                                }
+                                catch { }
+                            }
+                            else if (File.Exists(raw))
+                            {
+                                referencedPaths.Add(raw);
+                            }
+                            else
+                            {
+                                try
+                                {
+                                    byte[] bytes = Convert.FromBase64String(raw);
+                                    uploadedImages.Add(($"img_{Guid.NewGuid():N}.png", bytes));
+                                }
+                                catch { }
+                            }
+                        }
+                    }
+                }
+
+                if (string.IsNullOrWhiteSpace(prompt))
+                {
+                    return Results.BadRequest(new
+                    {
+                        error = new
+                        {
+                            message = "The 'prompt' field is required.",
+                            type = "invalid_request_error",
+                            param = "prompt",
+                            code = "missing_required_parameter"
+                        }
+                    });
+                }
+
+                var imageService = _serviceProvider.GetService<IImageGenerationService>()
+                    ?? new AgyImageGenerationService();
+
+                var options = new ImageGenerationOptions
+                {
+                    Prompt = prompt,
+                    Model = string.IsNullOrWhiteSpace(model) ? "antigravity/generate_image" : model,
+                    N = n,
+                    Size = size,
+                    ResponseFormat = responseFormat,
+                    ImagePaths = referencedPaths,
+                    UploadedImages = uploadedImages
+                };
+
+                string baseUrl = $"{context.Request.Scheme}://{context.Request.Host}";
+                var result = await imageService.GenerateAsync(options, baseUrl, context.RequestAborted);
+                return Results.Ok(result);
+            };
+            app.MapPost("/v1/images/edits", handleImageEdits);
+            app.MapPost("/api/v1/images/edits", handleImageEdits);
+
+            // GET /v1/files/images/{*imagePath} & /api/v1/files/images/{*imagePath}
+            Delegate handleGetImageFile = (string imagePath) =>
+            {
+                if (string.IsNullOrWhiteSpace(imagePath) || imagePath.Contains("..") || Path.IsPathRooted(imagePath))
+                {
+                    return Results.BadRequest(new { error = new { message = "Invalid image path.", type = "invalid_request_error" } });
+                }
+
+                string baseDir = Path.Combine(
+                    !string.IsNullOrEmpty(AppState.CurrentCwd) ? AppState.CurrentCwd :
+                    (!string.IsNullOrEmpty(AppState.OriginalCwd) ? AppState.OriginalCwd : AppDomain.CurrentDomain.BaseDirectory),
+                    ".claude4net", "artifacts", "images");
+
+                string fullPath = Path.GetFullPath(Path.Combine(baseDir, imagePath));
+                string normalizedBase = Path.GetFullPath(baseDir);
+
+                if (!fullPath.StartsWith(normalizedBase, StringComparison.OrdinalIgnoreCase) || !File.Exists(fullPath))
+                {
+                    return Results.NotFound(new { error = new { message = "Image not found.", type = "not_found" } });
+                }
+
+                string ext = Path.GetExtension(fullPath).ToLowerInvariant();
+                string contentType = ext switch
+                {
+                    ".png" => "image/png",
+                    ".jpg" or ".jpeg" => "image/jpeg",
+                    ".webp" => "image/webp",
+                    ".gif" => "image/gif",
+                    _ => "application/octet-stream"
+                };
+
+                return Results.File(fullPath, contentType);
+            };
+            app.MapGet("/v1/files/images/{*imagePath}", handleGetImageFile);
+            app.MapGet("/api/v1/files/images/{*imagePath}", handleGetImageFile);
         }
 
         private void MapCustomEndpoints(WebApplication app)

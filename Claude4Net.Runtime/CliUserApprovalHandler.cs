@@ -19,6 +19,12 @@ namespace Claude4Net.Runtime
 
         public async Task<bool> RequestApprovalAsync(string tool, string args)
         {
+            if (IsYoloMode())
+            {
+                AnsiConsole.MarkupLine($"[bold yellow]⚡ [YOLO Mode][/] Security confirmation auto-approved (Enter) for tool: [cyan]{Markup.Escape(tool)}[/]");
+                return true;
+            }
+
             string taskId = $"TASK-{DateTime.UtcNow:yyyyMMddHHmmss}-{Guid.NewGuid().ToString("N")[..4]}";
             CurrentTaskId = taskId;
 
@@ -38,12 +44,18 @@ namespace Claude4Net.Runtime
             AnsiConsole.MarkupLine($"\n[bold yellow]⚠️  Approval Required [[{taskId}]]:[/] Tool [cyan]{Markup.Escape(tool)}[/] requests execution.");
             AnsiConsole.MarkupLine($"[grey]Arguments: {Markup.Escape(args)}[/]");
             AnsiConsole.MarkupLine("[dim]You can approve via terminal (y/n) or directly in the Web Dashboard at http://localhost:5000/approvals[/]");
-            
+
             return await WaitForApprovalAsync();
         }
 
         public async Task<bool> RequestApprovalWithDiffAsync(string tool, string args, FileDiffPreview diff)
         {
+            if (IsYoloMode())
+            {
+                AnsiConsole.MarkupLine($"[bold yellow]⚡ [YOLO Mode][/] Security confirmation auto-approved (Enter) for file modification: [cyan]{Markup.Escape(diff.FilePath)}[/]");
+                return true;
+            }
+
             string taskId = $"TASK-{DateTime.UtcNow:yyyyMMddHHmmss}-{Guid.NewGuid().ToString("N")[..4]}";
             CurrentTaskId = taskId;
 
@@ -88,14 +100,15 @@ namespace Claude4Net.Runtime
             while (true)
             {
                 AnsiConsole.Markup("[bold white]Allow action? (y/n) or approve via Web Dashboard: [/]");
-                
+
                 var tcs = new TaskCompletionSource<string>();
                 PendingApproval = tcs;
 
                 string input = await tcs.Task;
                 input = input.Trim().ToLower();
-                
-                if (string.IsNullOrEmpty(input)) continue;
+
+                // Enter (empty input) defaults to approval (y)
+                if (string.IsNullOrEmpty(input)) return true;
 
                 if (input.StartsWith("y")) return true;
                 if (input.StartsWith("n")) return false;
@@ -103,5 +116,9 @@ namespace Claude4Net.Runtime
                 AnsiConsole.MarkupLine("[red]Invalid input. Please type 'y' for yes or 'n' for no.[/]");
             }
         }
+
+        private static bool IsYoloMode() =>
+            AppState.CurrentPermissionMode == PermissionMode.Yolo ||
+            PermissionEnforcer.Normalize(AppState.CurrentPermissionMode) == PermissionMode.DangerFullAccess;
     }
 }

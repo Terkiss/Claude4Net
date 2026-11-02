@@ -176,6 +176,8 @@ Path: {wsPath}
             processStartInfo.ArgumentList.Add("stream-json");
             processStartInfo.ArgumentList.Add("--dangerously-skip-permissions");
             processStartInfo.ArgumentList.Add("--disable-slash-commands");
+            processStartInfo.ArgumentList.Add("--print-timeout");
+            processStartInfo.ArgumentList.Add("15m");
 
             string resolvedModel = NormalizeAgyModel(model);
             if (!string.IsNullOrEmpty(resolvedModel))
@@ -189,10 +191,6 @@ Path: {wsPath}
                 processStartInfo.ArgumentList.Add(AppState.CurrentCwd);
             }
 
-            using var process = new Process { StartInfo = processStartInfo };
-            process.Start();
-
-            // Write input prompt over stdin (supports arbitrary size without 32KB Windows CLI limit)
             var inputMessage = new
             {
                 @event = "user",
@@ -203,212 +201,271 @@ Path: {wsPath}
                 }
             };
             string inputJson = System.Text.Json.JsonSerializer.Serialize(inputMessage) + "\n";
-            await process.StandardInput.WriteAsync(inputJson);
-            await process.StandardInput.FlushAsync();
-            process.StandardInput.Close();
 
+            const int maxRetries = 1;
+            int attempt = 0;
+            string finalOutput = "";
             var interceptedTools = new List<ToolUseRequest>();
-            bool isBufferingTool = false;
-            StringBuilder toolBuffer = new();
-            string currentToolName = "";
 
-            var fullText = new StringBuilder();
-            var stdErrBuffer = new StringBuilder();
-
-            process.ErrorDataReceived += (sender, args) =>
+            while (attempt <= maxRetries)
             {
-                if (!string.IsNullOrEmpty(args.Data))
+                attempt++;
+                var fullText = new StringBuilder();
+                var stdErrBuffer = new StringBuilder();
+                var toolBuffer = new StringBuilder();
+                interceptedTools.Clear();
+                bool isBufferingTool = false;
+                string currentToolName = "";
+
+                using var process = new Process { StartInfo = processStartInfo };
+                process.Start();
+
+                await process.StandardInput.WriteAsync(inputJson);
+                await process.StandardInput.FlushAsync();
+                process.StandardInput.Close();
+
+                process.ErrorDataReceived += (sender, args) =>
                 {
-                    stdErrBuffer.AppendLine(args.Data);
-                }
-            };
-            process.BeginErrorReadLine();
-
-            using var reader = process.StandardOutput;
-
-            // CLI 출력 ?시??싱 ??벤???송
-            while (true)
-            {
-                if (ct.IsCancellationRequested)
-                {
-                    process.Kill(true);
-                    break;
-                }
-
-                string? line = await reader.ReadLineAsync(ct);
-                if (line == null) break;
-
-                string cleanLine = line.Trim();
-                if (string.IsNullOrEmpty(cleanLine)) continue;
-
-                string textToProcess = cleanLine;
-
-                // Try parsing stream-json event
-                if (cleanLine.StartsWith("{") && cleanLine.EndsWith("}"))
-                {
-                    try
+                    if (!string.IsNullOrEmpty(args.Data))
                     {
-                        using var doc = System.Text.Json.JsonDocument.Parse(cleanLine);
-                        var root = doc.RootElement;
-                        if (root.TryGetProperty("event", out var eventProp))
+                        stdErrBuffer.AppendLine(args.Data);
+                    }
+                };
+                process.BeginErrorReadLine();
+
+                using var reader = process.StandardOutput;
+
+                while (true)
+                {
+                    if (ct.IsCancellationRequested)
+                    {
+                        process.Kill(true);
+                        break;
+                    }
+
+                    string? line = await reader.ReadLineAsync(ct);
+                    if (line == null) break;
+
+                    string cleanLine = line.Trim();
+                    if (string.IsNullOrEmpty(cleanLine)) continue;
+
+                    string textToProcess = cleanLine;
+                    string? extractedThought = null;
+                    bool skipLine = false;
+
+                    // Try parsing stream-json event
+                    if (cleanLine.StartsWith("{") && cleanLine.EndsWith("}"))
+                    {
+                        try
                         {
-                            string eventType = eventProp.GetString() ?? "";
-                            if (eventType == "step_update" && root.TryGetProperty("step_update", out var stepUpdate))
+                            using var doc = System.Text.Json.JsonDocument.Parse(cleanLine);
+                            var root = doc.RootElement;
+                            if (root.TryGetProperty("event", out var eventProp))
                             {
-                                if (stepUpdate.TryGetProperty("text_delta", out var textDeltaProp))
+                                string eventType = eventProp.GetString() ?? "";
+                                if (eventType == "step_update" && root.TryGetProperty("step_update", out var stepUpdate))
                                 {
-                                    textToProcess = textDeltaProp.GetString() ?? "";
+                                    if (stepUpdate.TryGetProperty("text_delta", out var textDeltaProp))
+                                    {
+                                        textToProcess = textDeltaProp.GetString() ?? "";
+                                    }
+                                    else if (stepUpdate.TryGetProperty("thought_delta", out var thoughtDeltaProp) ||
+                                             stepUpdate.TryGetProperty("thinking_delta", out thoughtDeltaProp) ||
+                                             stepUpdate.TryGetProperty("reasoning_delta", out thoughtDeltaProp) ||
+                                             stepUpdate.TryGetProperty("thought", out thoughtDeltaProp))
+                                    {
+                                        extractedThought = thoughtDeltaProp.GetString();
+                                        skipLine = true;
+                                    }
+                                    else
+                                    {
+                                        skipLine = true;
+                                    }
+                                }
+                                else if (eventType == "result" && root.TryGetProperty("result", out var resultProp))
+                                {
+                                    if (resultProp.TryGetProperty("status", out var statusProp) &&
+                                        statusProp.GetString() == "ERROR" &&
+                                        resultProp.TryGetProperty("error", out var errProp))
+                                    {
+                                        stdErrBuffer.AppendLine(errProp.GetString());
+                                    }
+                                    skipLine = true;
                                 }
                                 else
                                 {
-                                    continue;
+                                    skipLine = true;
                                 }
                             }
-                            else if (eventType == "result" && root.TryGetProperty("result", out var resultProp))
+                        }
+                        catch
+                        {
+                            // Fallback to raw line processing
+                        }
+                    }
+
+                    if (!string.IsNullOrEmpty(extractedThought))
+                    {
+                        yield return new LLMStreamEvent { Type = LLMStreamEventType.ThinkingDelta, Delta = extractedThought };
+                        continue;
+                    }
+                    if (skipLine) continue;
+
+                    // ANSI 이스케이프 코드 제거
+                    textToProcess = System.Text.RegularExpressions.Regex.Replace(textToProcess, @"\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@~])", "");
+
+                    // 불필요한 알림 문구 배제
+                    if (textToProcess.Contains("MCP issues detected"))
+                    {
+                        textToProcess = textToProcess.Replace("MCP issues detected. ", "")
+                                                     .Replace("Run /mcp list for status.", "")
+                                                     .Replace("MCP issues detected.", "");
+                    }
+
+                    // <tool_call> 태그 감지 및 버퍼링 로직
+                    if (!isBufferingTool)
+                    {
+                        var matchStart = System.Text.RegularExpressions.Regex.Match(textToProcess, @"<tool_call[ \t]+name\s*=\s*""([^""]+)""\s*>");
+                        if (matchStart.Success)
+                        {
+                            isBufferingTool = true;
+                            currentToolName = matchStart.Groups[1].Value;
+                            string precedingText = textToProcess.Substring(0, matchStart.Index);
+
+                            if (!string.IsNullOrWhiteSpace(precedingText))
                             {
-                                if (resultProp.TryGetProperty("status", out var statusProp) &&
-                                    statusProp.GetString() == "ERROR" &&
-                                    resultProp.TryGetProperty("error", out var errProp))
-                                {
-                                    stdErrBuffer.AppendLine(errProp.GetString());
-                                }
-                                continue;
+                                fullText.Append(precedingText);
+                                yield return new LLMStreamEvent { Type = LLMStreamEventType.TextDelta, Delta = precedingText };
+                            }
+
+                            string remainder = textToProcess.Substring(matchStart.Index + matchStart.Length);
+                            toolBuffer.Clear();
+
+                            var matchEnd = System.Text.RegularExpressions.Regex.Match(remainder, @"</tool_call>");
+                            if (matchEnd.Success)
+                            {
+                                isBufferingTool = false;
+                                toolBuffer.AppendLine(remainder.Substring(0, matchEnd.Index));
+                                textToProcess = remainder.Substring(matchEnd.Index + matchEnd.Length);
                             }
                             else
                             {
+                                toolBuffer.AppendLine(remainder);
                                 continue;
                             }
                         }
                     }
-                    catch
+                    else
                     {
-                        // Fallback to raw line processing
-                    }
-                }
-
-                // ANSI ?스케?프 코드 ?거
-                textToProcess = System.Text.RegularExpressions.Regex.Replace(textToProcess, @"\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@~])", "");
-
-                // 불필?한 ?림 문구 ?제
-                if (textToProcess.Contains("MCP issues detected"))
-                {
-                    textToProcess = textToProcess.Replace("MCP issues detected. ", "")
-                                                 .Replace("Run /mcp list for status.", "")
-                                                 .Replace("MCP issues detected.", "");
-                }
-
-                // <tool_call> ?그 감? ?버퍼?로직
-                if (!isBufferingTool)
-                {
-                    var matchStart = System.Text.RegularExpressions.Regex.Match(textToProcess, @"<tool_call[ \t]+name\s*=\s*""([^""]+)""\s*>");
-                    if (matchStart.Success)
-                    {
-                        isBufferingTool = true;
-                        currentToolName = matchStart.Groups[1].Value;
-                        string precedingText = textToProcess.Substring(0, matchStart.Index);
-
-                        if (!string.IsNullOrWhiteSpace(precedingText))
-                        {
-                            fullText.Append(precedingText);
-                            yield return new LLMStreamEvent { Type = LLMStreamEventType.TextDelta, Delta = precedingText };
-                        }
-
-                        string remainder = textToProcess.Substring(matchStart.Index + matchStart.Length);
-                        toolBuffer.Clear();
-
-                        var matchEnd = System.Text.RegularExpressions.Regex.Match(remainder, @"</tool_call>");
+                        var matchEnd = System.Text.RegularExpressions.Regex.Match(textToProcess, @"</tool_call>");
                         if (matchEnd.Success)
                         {
                             isBufferingTool = false;
-                            toolBuffer.AppendLine(remainder.Substring(0, matchEnd.Index));
-                            textToProcess = remainder.Substring(matchEnd.Index + matchEnd.Length);
+                            toolBuffer.AppendLine(textToProcess.Substring(0, matchEnd.Index));
+                            textToProcess = textToProcess.Substring(matchEnd.Index + matchEnd.Length);
                         }
                         else
                         {
-                            toolBuffer.AppendLine(remainder);
+                            toolBuffer.AppendLine(textToProcess);
                             continue;
                         }
                     }
-                }
-                else
-                {
-                    var matchEnd = System.Text.RegularExpressions.Regex.Match(textToProcess, @"</tool_call>");
-                    if (matchEnd.Success)
+
+                    // 도구 호출 완성 시 이벤트 발생
+                    if (!isBufferingTool && toolBuffer.Length > 0 && !string.IsNullOrEmpty(currentToolName))
                     {
-                        isBufferingTool = false;
-                        toolBuffer.AppendLine(textToProcess.Substring(0, matchEnd.Index));
-                        textToProcess = textToProcess.Substring(matchEnd.Index + matchEnd.Length);
+                        string jsonArgs = toolBuffer.ToString().Trim();
+                        if (string.IsNullOrEmpty(jsonArgs)) jsonArgs = "{}";
+
+                        object? inputObj = null;
+                        try
+                        {
+                            inputObj = System.Text.Json.JsonSerializer.Deserialize<object>(jsonArgs);
+                        }
+                        catch (Exception ex)
+                        {
+                            Console.WriteLine($"\n\x1b[1;31m⚠️ JSON Parse Error (\x1b[33m{currentToolName}\x1b[1;31m):\x1b[0m {ex.Message}");
+                        }
+
+                        var toolReq = new ToolUseRequest {
+                            Id = "call_" + Guid.NewGuid().ToString("N"),
+                            Name = currentToolName,
+                            Input = inputObj ?? new { }
+                        };
+                        interceptedTools.Add(toolReq);
+
+                        yield return new LLMStreamEvent {
+                            Type = LLMStreamEventType.ToolCallStart,
+                            ToolCall = toolReq
+                        };
+
+                        toolBuffer.Clear();
+                        currentToolName = "";
+
+                        if (string.IsNullOrEmpty(textToProcess))
+                            continue;
                     }
-                    else
-                    {
-                        toolBuffer.AppendLine(textToProcess);
-                        continue;
-                    }
-                }
-
-                // ?구 ?출 ?성 ???벤??발생
-                if (!isBufferingTool && toolBuffer.Length > 0 && !string.IsNullOrEmpty(currentToolName))
-                {
-                    string jsonArgs = toolBuffer.ToString().Trim();
-                    if (string.IsNullOrEmpty(jsonArgs)) jsonArgs = "{}";
-
-                    object? inputObj = null;
-                    try
-                    {
-                        inputObj = System.Text.Json.JsonSerializer.Deserialize<object>(jsonArgs);
-                    }
-                    catch (Exception ex)
-                    {
-                        Console.WriteLine($"\n\x1b[1;31m?️ JSON Parse Error (\x1b[33m{currentToolName}\x1b[1;31m):\x1b[0m {ex.Message}");
-                    }
-
-                    var toolReq = new ToolUseRequest {
-                        Id = "call_" + Guid.NewGuid().ToString("N"),
-                        Name = currentToolName,
-                        Input = inputObj ?? new { }
-                    };
-                    interceptedTools.Add(toolReq);
-
-                    yield return new LLMStreamEvent {
-                        Type = LLMStreamEventType.ToolCallStart,
-                        ToolCall = toolReq
-                    };
-
-                    toolBuffer.Clear();
-                    currentToolName = "";
 
                     if (string.IsNullOrEmpty(textToProcess))
                         continue;
+
+                    fullText.Append(textToProcess);
+
+                    yield return new LLMStreamEvent
+                    {
+                        Type = LLMStreamEventType.TextDelta,
+                        Delta = textToProcess
+                    };
                 }
 
-                if (string.IsNullOrEmpty(textToProcess))
-                    continue;
+                await process.WaitForExitAsync(ct);
 
-                fullText.Append(textToProcess);
+                finalOutput = fullText.ToString().TrimEnd();
 
-                yield return new LLMStreamEvent
+                // 타임아웃 등 일시적 지연으로 응답이 없고 에러가 발생한 경우 자동 재시도
+                if (string.IsNullOrEmpty(finalOutput) && stdErrBuffer.Length > 0)
                 {
-                    Type = LLMStreamEventType.TextDelta,
-                    Delta = textToProcess
-                };
+                    string err = stdErrBuffer.ToString().Trim();
+                    if (err.Contains("timeout waiting for response", StringComparison.OrdinalIgnoreCase) && attempt <= maxRetries)
+                    {
+                        yield return new LLMStreamEvent
+                        {
+                            Type = LLMStreamEventType.TextDelta,
+                            Delta = "\n[grey]⏳ Google AI 백엔드 응답 지연 감지 — 1회 자동 재시도를 수행합니다...[/]\n"
+                        };
+                        await Task.Delay(1500, ct);
+                        continue;
+                    }
+
+                    if (err.Contains("timeout waiting for response", StringComparison.OrdinalIgnoreCase))
+                    {
+                        finalOutput = "[Error from agy]: Google AI 백엔드 응답 대기 시간(Timeout)이 초과되었습니다. 잠시 후 다시 질문해 주십시오.";
+                    }
+                    else
+                    {
+                        finalOutput = $"[Error from agy]: {err}";
+                    }
+
+                    yield return new LLMStreamEvent
+                    {
+                        Type = LLMStreamEventType.TextDelta,
+                        Delta = finalOutput + "\n"
+                    };
+                }
+
+                break;
             }
 
-            await process.WaitForExitAsync(ct);
-
-            string finalOutput = fullText.ToString().TrimEnd();
-
-            if (string.IsNullOrEmpty(finalOutput) && stdErrBuffer.Length > 0)
+            bool isError = finalOutput.StartsWith("[Error from agy]:");
+            if (isError)
             {
-                string err = stdErrBuffer.ToString().Trim();
-                finalOutput = $"[Error from agy]: {err}";
-                yield return new LLMStreamEvent
+                // 실패한 턴이 히스토리를 오염시키지 않도록 마지막 사용자 발언 롤백
+                if (_conversationHistory.Count > 0)
                 {
-                    Type = LLMStreamEventType.TextDelta,
-                    Delta = finalOutput + "\n"
-                };
+                    _conversationHistory.RemoveAt(_conversationHistory.Count - 1);
+                }
             }
-
-            if (!string.IsNullOrEmpty(finalOutput))
+            else if (!string.IsNullOrEmpty(finalOutput))
             {
                 _conversationHistory.Add(new { role = "model", content = finalOutput });
             }
@@ -420,7 +477,7 @@ Path: {wsPath}
             };
         }
 
-        private static string ResolveAgyExecutable()
+        public static string ResolveAgyExecutable()
         {
             string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             string defaultAgy = Path.Combine(localAppData, "agy", "bin", "agy.exe");

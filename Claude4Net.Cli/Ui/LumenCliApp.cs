@@ -69,18 +69,92 @@ namespace Claude4Net.Cli.Ui
             // Initial Draw
             _renderer.RenderFull(_observer.State, _composer.GetState());
 
+            using var inputManager = new ConsoleInputManager();
+            inputManager.Initialize();
+
+            var lastAnimTick = DateTime.UtcNow;
+            int lastWidth = 0;
+            int lastHeight = 0;
+            try
+            {
+                lastWidth = Console.WindowWidth;
+                lastHeight = Console.WindowHeight;
+            }
+            catch { }
+
             // Main UI Loop (Producer)
             try
             {
                 while (!cts.IsCancellationRequested)
                 {
-                    if (Console.KeyAvailable)
+                    while (inputManager.TryReadEvent(out var inputEvent))
                     {
-                        var keyInfo = Console.ReadKey(true);
-                        await ProcessKeyInternalAsync(keyInfo, cts);
+                        switch (inputEvent.Kind)
+                        {
+                            case ConsoleEventKind.Key:
+                                await ProcessKeyInternalAsync(inputEvent.KeyInfo, cts);
+                                break;
+
+                            case ConsoleEventKind.MouseWheelUp:
+                                _observer.UpdateState(new ScrollUpRequestedEvent(inputEvent.WheelDeltaLines));
+                                _renderer.RefreshInput(_observer.State, _composer.GetState());
+                                break;
+
+                            case ConsoleEventKind.MouseWheelDown:
+                                _observer.UpdateState(new ScrollDownRequestedEvent(inputEvent.WheelDeltaLines));
+                                _renderer.RefreshInput(_observer.State, _composer.GetState());
+                                break;
+
+                            case ConsoleEventKind.WindowResized:
+                                try
+                                {
+                                    int w = Console.WindowWidth;
+                                    int h = Console.WindowHeight;
+                                    if (w != lastWidth || h != lastHeight)
+                                    {
+                                        lastWidth = w;
+                                        lastHeight = h;
+                                        Console.Clear();
+                                        _renderer.Reset();
+                                        _renderer.RenderFull(_observer.State, _composer.GetState());
+                                    }
+                                }
+                                catch { }
+                                break;
+                        }
                     }
 
-                    await Task.Delay(20, cts.Token);
+                    // Window resize detection fallback
+                    try
+                    {
+                        int currentWidth = Console.WindowWidth;
+                        int currentHeight = Console.WindowHeight;
+                        if (currentWidth != lastWidth || currentHeight != lastHeight)
+                        {
+                            lastWidth = currentWidth;
+                            lastHeight = currentHeight;
+                            Console.Clear();
+                            _renderer.Reset();
+                            _renderer.RenderFull(_observer.State, _composer.GetState());
+                        }
+                    }
+                    catch { }
+
+                    // Continuous smooth animation ticking (fixes animation freezing until keypress)
+                    bool hasActiveAnimation = _observer.State.IsRunning ||
+                                              _observer.State.History.Any(c => c is ThinkingCell tc && tc.IsActive);
+
+                    if (hasActiveAnimation)
+                    {
+                        var now = DateTime.UtcNow;
+                        if ((now - lastAnimTick).TotalMilliseconds >= 80) // 12.5 FPS smooth spinner
+                        {
+                            lastAnimTick = now;
+                            _renderer.RenderFull(_observer.State, _composer.GetState());
+                        }
+                    }
+
+                    await Task.Delay(15, cts.Token);
                 }
             }
             catch (OperationCanceledException) { }
@@ -186,6 +260,7 @@ namespace Claude4Net.Cli.Ui
 
                 case PromptComposerStatus.ClearSignal:
                     Console.Clear();
+                    _renderer.Reset();
                     _renderer.RenderFull(_observer.State, _composer.GetState());
                     break;
 
@@ -334,7 +409,7 @@ namespace Claude4Net.Cli.Ui
             while (!token.IsCancellationRequested)
             {
                 var broadcaster = DashboardServer.Services?.GetService<IAgentEventBroadcaster>();
-                
+
                 // DI에서 AgentLoop를 생성하되, 현재 인스턴스의 _observer를 수동으로 설정하거나
                 // 매번 새로운 인스턴스를 만들 때 필요한 서비스들을 직접 생성자에 넘깁니다.
                 // LumenUI 전용 옵저버를 넘겨야 하므로 여기서는 수동 주입 방식을 사용합니다.

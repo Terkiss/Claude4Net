@@ -2,6 +2,8 @@ using System.Text.Json;
 using Claude4Net.SDK;
 using Claude4Net.Runtime;
 using Claude4Net.MyPlugins.ComputerUse;
+using Claude4Net.MyPlugins.ComputerUse.Terkirdo;
+using Claude4Net.MyPlugins.ComputerUse.ActionHandlers;
 
 namespace Claude4Net.MyPlugins;
 
@@ -14,7 +16,7 @@ public sealed class MyTool : ITool
     private static readonly HashSet<string> MutatingActions = new(StringComparer.OrdinalIgnoreCase)
     {
         "move_mouse", "mouse_click", "mouse_scroll", "key_press", "type_text",
-        "focus_window", "move_window", "resize_window", "close_window", "launch_application"
+        "focus_window", "move_window", "resize_window", "close_window", "launch_application", "click_element", "write_clipboard"
     };
 
     public string Name => "mytool";
@@ -39,7 +41,8 @@ public sealed class MyTool : ITool
                 {
                     "get_system_state", "get_screen", "list_windows", "get_window", "list_allowed_applications",
                     "move_mouse", "mouse_click", "mouse_scroll", "key_press", "type_text", "focus_window",
-                    "move_window", "resize_window", "close_window", "launch_application"
+                    "move_window", "resize_window", "close_window", "launch_application", "get_ui_tree", "click_element",
+                    "read_clipboard", "write_clipboard"
                 }
             },
             confirm = new { type = "boolean", description = "Required for state changes outside YOLO mode." },
@@ -57,7 +60,9 @@ public sealed class MyTool : ITool
             format = new { type = "string", @enum = new[] { "jpeg", "png" } },
             quality = new { type = "integer", minimum = 40, maximum = 100 },
             width = new { type = "integer", minimum = 1 }, height = new { type = "integer", minimum = 1 },
-            application = new { type = "string" }
+            application = new { type = "string" },
+            query = new { type = "string" },
+            element_index = new { type = "integer" }
         },
         required = new[] { "action" }
     };
@@ -65,7 +70,7 @@ public sealed class MyTool : ITool
     public Task<object> ExecuteAsync(string arguments, object context, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        if (!OperatingSystem.IsWindows())
+        if (!OperatingSystem.IsWindowsVersionAtLeast(6, 1))
             throw new PlatformNotSupportedException("mytool computer-use requires Windows desktop APIs.");
 
         using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(arguments) ? "{}" : arguments);
@@ -93,6 +98,10 @@ public sealed class MyTool : ITool
             "resize_window" => new { success = ComputerWindowManager.Resize(GetRequiredLong(input, "window_id"), GetRequiredInt(input, "width"), GetRequiredInt(input, "height")) },
             "close_window" => new { success = ComputerWindowManager.Close(GetRequiredLong(input, "window_id")) },
             "launch_application" => ComputerApplicationLauncher.Launch(GetRequiredString(input, "application")),
+            "get_ui_tree" => GetUiTreeAction(input),
+            "click_element" => ClickElementAction(input),
+            "read_clipboard" => ClipboardService.GetClipboard("all"),
+            "write_clipboard" => ClipboardService.SetClipboard(GetString(input, "text", "")),
             _ => throw new ArgumentException($"Unknown mytool action '{action}'.")
         };
 
@@ -198,4 +207,28 @@ public sealed class MyTool : ITool
 
     private static string GetString(JsonElement input, string name, string fallback) =>
         input.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? fallback : fallback;
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows6.1")]
+    private static object GetUiTreeAction(JsonElement input)
+    {
+        string query = GetRequiredString(input, "query");
+        return StaDispatcher.Invoke(() => StaDispatcher.Automation.BuildSnapshot(query, 500, 1200, 64));
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows6.1")]
+    private object ClickElementAction(JsonElement input)
+    {
+        string query = GetRequiredString(input, "query");
+        int index = GetRequiredInt(input, "element_index");
+        return StaDispatcher.Invoke(() =>
+        {
+            var el = StaDispatcher.Automation.GetElementFromSnapshot(query, index);
+            if (el == null) throw new InvalidOperationException($"Element {index} not found in recent snapshot for '{query}'.");
+            if (!InputInjector.TryPreferredClick(el))
+            {
+                throw new InvalidOperationException("Element could not be clicked via accessibility patterns.");
+            }
+            return new { success = true, method = "accessibility" };
+        });
+    }
 }

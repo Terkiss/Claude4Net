@@ -168,6 +168,10 @@ namespace Claude4Net.SDK
         public string Text { get; set; } = string.Empty;
         /// <summary> ?�함???�구 ?�출 ?�청 목록 </summary>
         public List<ToolUseRequest> ToolCalls { get; set; } = new();
+        public int InputTokens { get; set; }
+        public int OutputTokens { get; set; }
+        public int CacheCreationInputTokens { get; set; }
+        public int CacheReadInputTokens { get; set; }
     }
 
     /// <summary>

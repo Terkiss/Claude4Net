@@ -33,9 +33,8 @@ namespace Claude4Net.SDK
             var resolvedProtocol = _protocolResolver.ResolveProtocol(AppState.CurrentCwd);
             sb.AppendLine(resolvedProtocol.CombinedPromptSection);
 
-            // 2. 환경 정보 및 런타임 상태
+            // 2. 환경 정보 및 런타임 상태 (프롬프트 캐시 Prefix 일치성을 위해 결정론적 정적 정보만 유지)
             sb.AppendLine("# Claude4Net Runtime Environment");
-            sb.AppendLine($"Current Time: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
             sb.AppendLine($"OS: {Environment.OSVersion}");
             sb.AppendLine($"System Storage: {AppState.SystemBaseDir}");
             sb.AppendLine($"User Workspace: {(string.IsNullOrEmpty(AppState.CurrentCwd) ? "NOT_SET (Wait for user instructions or /setworkspace)" : AppState.CurrentCwd)}");
@@ -128,7 +127,7 @@ namespace Claude4Net.SDK
             {
                 var loader = new SkillResourceLoader(resourcesDir);
                 var pluginDirs = Directory.GetDirectories(resourcesDir);
-                
+
                 if (pluginDirs.Length > 0)
                 {
                     sb.AppendLine("## 🛠️ Plugin-Specific Execution Resources");
@@ -139,41 +138,41 @@ namespace Claude4Net.SDK
                     {
                         string pluginName = Path.GetFileName(dir);
                         var manifest = loader.LoadForPlugin(pluginName);
-                        
+
                         if (!manifest.IsEmpty)
                         {
                             sb.AppendLine($"### [RESOURCE: {pluginName}]");
-                            
+
                             if (!string.IsNullOrEmpty(manifest.Checklist))
                             {
                                 sb.AppendLine("#### ✅ Checklist");
                                 sb.AppendLine(manifest.Checklist);
                             }
-                            
+
                             if (!string.IsNullOrEmpty(manifest.ExecutionProtocol))
                             {
                                 sb.AppendLine("#### 📜 Execution Protocol");
                                 sb.AppendLine(manifest.ExecutionProtocol);
                             }
-                            
+
                             if (!string.IsNullOrEmpty(manifest.ErrorPlaybook))
                             {
                                 sb.AppendLine("#### 🚨 Error Playbook");
                                 sb.AppendLine(manifest.ErrorPlaybook);
                             }
-                            
+
                             if (!string.IsNullOrEmpty(manifest.Examples))
                             {
                                 sb.AppendLine("#### 💡 Examples");
                                 sb.AppendLine(manifest.Examples);
                             }
-                            
+
                             sb.AppendLine();
                         }
                     }
                 }
             }
-            
+
             return sb.ToString();
         }
     }

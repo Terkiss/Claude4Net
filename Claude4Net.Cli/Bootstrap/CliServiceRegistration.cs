@@ -42,7 +42,7 @@ public static class CliServiceRegistration
         services.AddSingleton<HookPipeline>();
         services.AddSingleton<AuditTrailService>(sp => new AuditTrailService(maxEntries: 100));
         services.AddSingleton<MemoryStrategyManager>(sp => MemoryStrategyManager.CreateWithDefaults());
-        
+
         // --- 리팩토링 신규 서비스 (Core Infrastructure) ---
         services.AddSingleton<RuntimeServices.RAGService>();
         services.AddSingleton<RuntimeServices.TelemetryService>();
@@ -129,6 +129,7 @@ public static class CliServiceRegistration
         });
         services.AddSingleton<GeminiCliProvider>();
         services.AddSingleton<Claude4Net.Api.AntigravityCliProvider>();
+        services.AddSingleton<Claude4Net.Runtime.Services.IImageGenerationService, Claude4Net.Runtime.Services.AgyImageGenerationService>();
         services.AddSingleton<IEmbeddingProvider, GlmProvider>(sp =>
         {
             var clientFactory = sp.GetRequiredService<IHttpClientFactory>();

@@ -28,6 +28,19 @@ namespace Claude4Net.Runtime.Actors
             _descriptor = descriptor ?? throw new ArgumentNullException(nameof(descriptor));
         }
 
+        public bool CanExecuteTool(string toolName)
+        {
+            return SubagentRolePresets.IsToolAllowedForRole(Role, toolName);
+        }
+
+        public void ValidateToolExecution(string toolName)
+        {
+            if (!CanExecuteTool(toolName))
+            {
+                throw new InvalidOperationException($"Security policy violation: Role '{Role}' (ReadOnly={Descriptor.IsReadOnly}) is not permitted to execute tool '{toolName}'.");
+            }
+        }
+
         public async Task SendMessageAsync(SubagentMessage message, CancellationToken ct = default)
         {
             await _inbox.Writer.WriteAsync(message, ct);

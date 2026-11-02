@@ -307,6 +307,67 @@ public class K051cLumenTerminalRendererTests
         Assert.True(mockTerm.IsCleanedUp);
     }
 
+    [Fact]
+    public void Reset_ResetsInternalLineCount()
+    {
+        var sb = new StringBuilder();
+        using var writer = new StringWriter(sb);
+        var renderer = new LumenTerminalRenderer(writer) { IsRedirected = false };
+
+        renderer.Render(new LumenFrame(new List<DisplayLine> {
+            new DisplayLine("L1", DisplayLineKind.Transcript),
+            new DisplayLine("L2", DisplayLineKind.Transcript)
+        }, new CursorPosition(0, 0, true), 80, 24));
+
+        renderer.Reset();
+        sb.Clear();
+
+        // After Reset, the next render should start fresh (no cursor up)
+        renderer.Render(new LumenFrame(new List<DisplayLine> {
+            new DisplayLine("L3", DisplayLineKind.Transcript)
+        }, new CursorPosition(0, 0, true), 80, 24));
+
+        Assert.DoesNotContain("\x1b[1A", sb.ToString());
+    }
+
+    [Fact]
+    public void Render_ClampsAllLinesExceedingWidth_ToPreventAutoWrap()
+    {
+        var sb = new StringBuilder();
+        using var writer = new StringWriter(sb);
+        var renderer = new LumenTerminalRenderer(writer) { IsRedirected = false };
+
+        // Width is 10, line is 20 chars long
+        string longLine = new string('A', 20);
+        renderer.Render(new LumenFrame(new List<DisplayLine> {
+            new DisplayLine(longLine, DisplayLineKind.Transcript)
+        }, new CursorPosition(0, 0, true), 10, 5));
+
+        string output = sb.ToString();
+        // Line should be truncated so display width does not exceed frame.Width - 1 (9 chars)
+        Assert.DoesNotContain(longLine, output);
+        Assert.Contains(new string('A', 9), output);
+    }
+
+    [Fact]
+    public void Render_ThreadSafety_ConcurrentCallsDoNotCrash()
+    {
+        var sb = new StringBuilder();
+        using var writer = new StringWriter(sb);
+        var renderer = new LumenTerminalRenderer(writer) { IsRedirected = false };
+
+        var frame = new LumenFrame(new List<DisplayLine> {
+            new DisplayLine("Concurrent Line", DisplayLineKind.Transcript)
+        }, new CursorPosition(0, 0, true), 80, 24);
+
+        System.Threading.Tasks.Parallel.For(0, 50, _ =>
+        {
+            renderer.Render(frame);
+        });
+
+        Assert.NotEmpty(sb.ToString());
+    }
+
     private class MockTerminalRenderer : ILumenTerminalRenderer
     {
         public int RenderCount { get; private set; }
@@ -314,5 +375,6 @@ public class K051cLumenTerminalRendererTests
         public void Render(LumenFrame frame) => RenderCount++;
         public void Setup() { }
         public void Cleanup() => IsCleanedUp = true;
+        public void Reset() { }
     }
 }

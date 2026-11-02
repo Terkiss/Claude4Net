@@ -183,7 +183,14 @@ public sealed class LumenFrameBuilder : ILumenFrameBuilder
         var provider = state.Provider ?? "None";
         var model = state.Model ?? "None";
         var sessionId = state.SessionId ?? "None";
-        var status = state.IsRunning ? "RUNNING" : "IDLE";
+        string spinner = "";
+        if (state.IsRunning)
+        {
+            string[] frames = new[] { "⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏" };
+            int index = Math.Abs((int)((DateTime.UtcNow.Ticks / 1000000) % frames.Length));
+            spinner = frames[index] + " ";
+        }
+        var status = state.IsRunning ? $"{spinner}RUNNING" : "IDLE";
 
         string text;
         if (width < 40) // Minimal

@@ -6,7 +6,7 @@ namespace Claude4Net.Runtime.ApiServer;
 
 public sealed class Claude4NetApiServerOptions
 {
-    private string _bindAddress = IPAddress.Loopback.ToString();
+    private string _bindAddress = IPAddress.Any.ToString();
 
     public int Port { get; set; } = Claude4NetApiServer.DefaultPort;
     public string? ApiKey { get; set; }
@@ -17,7 +17,8 @@ public sealed class Claude4NetApiServerOptions
         set => _bindAddress = ParseBindAddress(value).ToString();
     }
 
-    public bool AllowRemote { get; set; }
+    public bool AllowRemote { get; set; } = true;
+    public bool RequireCertificateForRemote { get; set; } = false;
     public string? CertificatePath { get; set; }
     public string? CertificatePasswordEnvironmentVariable { get; set; }
     public long MaxRequestBodyBytes { get; set; } = 1_048_576;
@@ -47,9 +48,9 @@ public sealed class Claude4NetApiServerOptions
             : Path.GetFullPath(CertificatePath.Trim());
         if (!string.IsNullOrWhiteSpace(CertificatePasswordEnvironmentVariable) && certificatePath == null)
             throw new InvalidOperationException("A certificate password environment variable requires CertificatePath.");
-        if (!IPAddress.IsLoopback(address) && certificatePath == null)
+        if (!IPAddress.IsLoopback(address) && RequireCertificateForRemote && certificatePath == null)
             throw new InvalidOperationException("Binding to a non-loopback address requires a certificate with a private key.");
-        if (!IPAddress.IsLoopback(address) && !string.IsNullOrWhiteSpace(apiKey) && apiKey.Length < 32)
+        if (!IPAddress.IsLoopback(address) && RequireCertificateForRemote && !string.IsNullOrWhiteSpace(apiKey) && apiKey.Length < 32)
             throw new ArgumentException("An explicit API key for a non-loopback bind must be at least 32 characters.", nameof(ApiKey));
 
         X509Certificate2? certificate = null;
@@ -94,13 +95,17 @@ public sealed class Claude4NetApiServerOptions
     private static IPAddress ParseBindAddress(string? value)
     {
         string candidate = value?.Trim() ?? string.Empty;
-        if (candidate is "*" or "+" or "0.0.0.0" or "::" or "[::]")
-            throw new ArgumentException("Wildcard bind addresses are not allowed.", nameof(value));
-        if (!IPAddress.TryParse(candidate, out IPAddress? address) ||
-            address.Equals(IPAddress.Any) ||
-            address.Equals(IPAddress.IPv6Any))
+        if (string.IsNullOrEmpty(candidate) || candidate is "0.0.0.0" or "*" or "+" or "any")
         {
-            throw new ArgumentException("BindAddress must be a concrete IP address.", nameof(value));
+            return IPAddress.Any;
+        }
+        if (candidate is "::" or "[::]")
+        {
+            return IPAddress.IPv6Any;
+        }
+        if (!IPAddress.TryParse(candidate, out IPAddress? address))
+        {
+            throw new ArgumentException("BindAddress must be a valid IP address.", nameof(value));
         }
 
         return address;

@@ -487,6 +487,43 @@ namespace Claude4Net.Tests
         }
 
         [Theory]
+        [InlineData("qwen3.8-flash")]
+        [InlineData("qwen3.8-max")]
+        [InlineData("deepseek-v4-pro")]
+        public async Task HandleModel_SwitchesToAlibabaProvider_ForQwenModels(string modelName)
+        {
+            var services = new ServiceCollection();
+            using var sp = services.BuildServiceProvider();
+            AppState.ActiveProvider = "gemini";
+            AppState.ActiveModel = "gemini-2.0-flash";
+
+            string res = await Claude4Net.Commands.Handlers.ProviderCommands.HandleModel(modelName, sp);
+            Assert.Equal("alibaba", AppState.ActiveProvider);
+            Assert.Equal(modelName, AppState.ActiveModel);
+            Assert.Contains(modelName, res);
+
+            AppState.ActiveProvider = "claude";
+            string resRuntime = await Claude4Net.Runtime.Handlers.ProviderCommands.HandleModel(modelName, sp);
+            Assert.Equal("alibaba", AppState.ActiveProvider);
+            Assert.Equal(modelName, AppState.ActiveModel);
+            Assert.Contains(modelName, resRuntime);
+        }
+
+        [Fact]
+        public async Task HandleLogin_AntigravityCli_SavesOAuthAndEnablesProvider()
+        {
+            var services = new ServiceCollection();
+            using var sp = services.BuildServiceProvider();
+
+            string res = await Claude4Net.Commands.Handlers.ProviderCommands.HandleLogin("antigravity-cli", sp);
+            Assert.Equal("antigravity-cli", AppState.ActiveProvider);
+            Assert.Contains("antigravity-cli", res);
+
+            string? key = AuthManager.GetApiKey("antigravity-cli");
+            Assert.Equal("oauth", key);
+        }
+
+        [Theory]
         [InlineData("Anthropic")]
         [InlineData("Gemini")]
         [InlineData("glm")]

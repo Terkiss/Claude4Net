@@ -85,16 +85,20 @@ namespace Claude4Net.Runtime
         public static string BuildInitialPrompt(GoalState goal)
         {
             goal.TurnCount = 1;
+            string budgetDisplay = goal.MaxTurns > 0 ? $"{goal.MaxTurns}턴" : "무제한";
             return $@"
 [AUTONOMOUS GOAL START — Goal #{goal.Id}]
-목표: {goal.Objective}
-턴: 1/{(goal.MaxTurns > 0 ? goal.MaxTurns.ToString() : "∞")}
+🎯 목표: {goal.Objective}
+턴: 1/{(goal.MaxTurns > 0 ? goal.MaxTurns.ToString() : "∞")} (최대 {budgetDisplay} 전력 완수 추진)
 
-위 목표를 달성하기 위해 첫 번째 실행 단계에 착수하십시오.
-- 필요한 도구를 적극적으로 호출하여 시스템/파일 상태를 조사하고 작업을 수행하세요.
-- 목표가 완료되었다면 응답에 '[GOAL_COMPLETED]'를 포함하세요.
-- 더 이상 진행할 수 없거나 막혔다면 '[GOAL_BLOCKED]'를 포함하세요.
-불필요한 인사말 없이 즉시 실행에 착수하세요.
+🔥 [Prime Directive — 완수 추진 원칙]
+위 목표가 완전히 해결·달성될 때까지 최대 {budgetDisplay} 동안 자율 루프를 멈추지 않고 적극적으로 추진합니다.
+1. 필요한 도구(파일 탐색/읽기/쓰기, 터미널 명령, 빌드 및 테스트)를 주저 없이 연속 호출하여 실제 작업을 수행하세요.
+2. 각 턴마다 반드시 실질적인 코드/환경 진척을 이루어내야 합니다.
+3. 모든 구현과 검증(빌드/테스트)이 성공적으로 완료되었을 때만 응답 끝에 '[GOAL_COMPLETED]' 마커를 출력하세요.
+4. 더 이상 자율적으로 진행할 수 없는 외부 차단 요소가 발생했을 때만 '[GOAL_BLOCKED]'를 출력하세요.
+5. 중간에 작업을 임의로 멈추거나 사용자에게 단순 질문을 던지며 대기하지 말고, 목표 달성을 향해 끝까지 밀어붙이세요!
+불필요한 인사말 없이 즉시 1단계 작업에 착수하십시오.
 ";
         }
 
@@ -103,16 +107,20 @@ namespace Claude4Net.Runtime
         /// </summary>
         public static string BuildContinuationPrompt(GoalState goal)
         {
+            int currentTurn = goal.TurnCount + 1;
+            string remainingDisplay = goal.MaxTurns > 0 ? $"{goal.MaxTurns - currentTurn}턴 남음" : "무제한";
             return $@"
 [AUTONOMOUS CONTINUATION — Goal #{goal.Id}]
-목표: {goal.Objective}
-턴: {goal.TurnCount + 1}/{(goal.MaxTurns > 0 ? goal.MaxTurns.ToString() : "∞")}
+🎯 목표: {goal.Objective}
+턴: {currentTurn}/{(goal.MaxTurns > 0 ? goal.MaxTurns.ToString() : "∞")} (예산: {remainingDisplay})
 
-위 목표를 달성하기 위해 다음 단계를 계속 진행하십시오.
-- 직전 턴에서 수행한 작업을 기반으로 다음 논리적 단계를 실행하세요.
-- 목표가 완료되었다면 응답에 '[GOAL_COMPLETED]'를 포함하세요.
-- 더 이상 진행할 수 없거나 막혔다면 '[GOAL_BLOCKED]'를 포함하세요.
-불필요한 설명 없이 즉시 행동하세요.
+🔥 [연속 추진 지침]
+목표가 아직 완료되지 않았습니다. 멈추지 말고 다음 단계를 계속 진행하십시오.
+1. 직전 턴에서 확인한 결과와 오류/테스트 상태를 바탕으로 다음 단계 구현 및 검증을 즉시 실행하세요.
+2. 코드 변경 후에는 반드시 빌드와 테스트 명령을 실행하여 결함이 없음을 직접 검증하세요.
+3. 모든 목표가 완전히 달성되고 검증까지 마쳤다면 응답 끝에 '[GOAL_COMPLETED]'를 포함하세요.
+4. 더 이상 진행이 불가능한 경우에만 '[GOAL_BLOCKED]'를 포함하세요.
+불필요한 설명 없이 즉시 다음 실행 단계를 수행하세요!
 ";
         }
 
@@ -161,7 +169,7 @@ namespace Claude4Net.Runtime
         /// <summary>
         /// Goal을 활성화합니다.
         /// </summary>
-        public static GoalState Activate(string objective, int maxTurns = 25)
+        public static GoalState Activate(string objective, int maxTurns = 150)
         {
             var goal = new GoalState
             {

@@ -353,6 +353,13 @@ Claude4Net은 표준 OpenAI REST API 엔드포인트(`http://127.0.0.1:7836/v1`)
 * **API Key**: 아무 문자열이나 지정된 환경변수
 * **Model ID**: `qwen/qwen3.8-max` 또는 `antigravity/claude-sonnet-4-6-thinking`
 
+### 3. OpenAI 표준 이미지 생성 및 편집 API (`/v1/images/*`)
+* **이미지 생성 (Text-to-Image / Img2Img)**: `POST http://127.0.0.1:7836/v1/images/generations`
+  * JSON 본문: `{"prompt": "...", "model": "antigravity/generate_image", "response_format": "url", "image": "data:image/png;base64,..."}`
+* **이미지 편집 및 참조 합성 (Multipart Reference Upload)**: `POST http://127.0.0.1:7836/v1/images/edits`
+  * 첨부 이미지(최대 3장)를 Antigravity CLI의 네이티브 `generate_image(ImagePaths)` 도구로 연동하여 참조 생성/편집.
+* **로컬 정적 이미지 서빙**: `GET http://127.0.0.1:7836/v1/files/images/{id}.png` (5계층 경로 감금 검증 완료)
+
 ---
 
 ## ⌨️ 명령어 일람표 (Command Cheat Sheet)
@@ -368,7 +375,7 @@ Claude4Net은 표준 OpenAI REST API 엔드포인트(`http://127.0.0.1:7836/v1`)
 | `/audit` | 최근 보안 감사 로그 조회 | `/audit` |
 | `/plan` | Plan/Dry-Run 시뮬레이션 모드 토글 | `/plan` |
 | `/setworkspace` | 작업 디렉터리 경로 설정 | `/setworkspace D:\Projects\App` |
-| `/goal` | 자율 목표 달성 루프 설정 (`goal <목표> \| show \| clear`) | `/goal 인증 API 구현` |
+| `/goal` | 자율 목표 달성 루프 설정 (기본 최대 150턴 완수 추진, `goal <목표> [--max=150] \| show \| clear`) | `/goal 인증 API 구현` |
 | `/coordinate` | 태스크 분해 및 기획-실행-검증 조정 | `/coordinate list` |
 | `/verify` | 코드 및 테스트 자동 검증 실행 | `/verify` |
 | `/spec` | SeedSpec 사양서 및 수락 기준 관리 | `/spec show` |

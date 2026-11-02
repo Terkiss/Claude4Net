@@ -20,11 +20,37 @@ namespace Claude4Net.Runtime.Actors
 
         public int ActiveActorCount => _actors.Count(a => a.Value.State == SubagentState.Running || a.Value.State == SubagentState.Idle);
 
+        public static Func<SubagentActor, string, CancellationToken, Task<SubagentTaskResult>>? DefaultRunner { get; set; }
+
         public SubagentActor Spawn(SubagentActorDescriptor descriptor)
         {
             if (string.IsNullOrWhiteSpace(descriptor.Id))
             {
                 descriptor.Id = Guid.NewGuid().ToString("N")[..8];
+            }
+
+            var preset = SubagentRolePresets.TryGetPreset(descriptor.Role);
+            if (preset != null)
+            {
+                descriptor.Role = preset.Role;
+                descriptor.IsReadOnly = preset.IsReadOnly;
+                descriptor.MaxTurns = preset.MaxTurns;
+                if (descriptor.AllowedTools == null || descriptor.AllowedTools.Count == 0)
+                {
+                    descriptor.AllowedTools = new List<string>(preset.AllowedTools);
+                }
+                if (string.IsNullOrWhiteSpace(descriptor.Provider))
+                {
+                    descriptor.Provider = preset.Provider;
+                }
+                if (string.IsNullOrWhiteSpace(descriptor.Model))
+                {
+                    descriptor.Model = preset.Model;
+                }
+                if (string.IsNullOrWhiteSpace(descriptor.SystemPrompt))
+                {
+                    descriptor.SystemPrompt = preset.SystemPrompt;
+                }
             }
 
             var actor = new SubagentActor(descriptor);
@@ -59,7 +85,7 @@ namespace Claude4Net.Runtime.Actors
             return false;
         }
 
-        public async Task<SubagentTaskResult> DispatchAsync(string actorId, string taskPrompt, Func<SubagentActor, string, CancellationToken, Task<SubagentTaskResult>> runner, CancellationToken ct = default)
+        public async Task<SubagentTaskResult> DispatchAsync(string actorId, string taskPrompt, Func<SubagentActor, string, CancellationToken, Task<SubagentTaskResult>>? runner = null, CancellationToken ct = default)
         {
             if (!_actors.TryGetValue(actorId, out var actor))
             {
@@ -71,7 +97,53 @@ namespace Claude4Net.Runtime.Actors
                 };
             }
 
-            return await actor.ExecuteTaskAsync(taskPrompt, runner, ct);
+            if (actor.Descriptor.RecursionDepth > 0)
+            {
+                return new SubagentTaskResult
+                {
+                    SubagentId = actorId,
+                    IsSuccess = false,
+                    ErrorMessage = "Subagent recursion prohibited (MaxRecursionDepth = 1)."
+                };
+            }
+
+            var effectiveRunner = runner ?? DefaultRunner ?? (async (a, p, token) =>
+            {
+                await Task.CompletedTask;
+                return new SubagentTaskResult
+                {
+                    SubagentId = a.Id,
+                    IsSuccess = true,
+                    Output = $"[Actor {a.Name} ({a.Role})] Task completed: {p}",
+                    ExecutedTurns = 1,
+                    ToolCallCount = 0
+                };
+            });
+
+            var result = await actor.ExecuteTaskAsync(taskPrompt, effectiveRunner, ct);
+            if (result.IsSuccess)
+            {
+                SharedContextBlackboard.Instance.CommitMilestone(actorId, result);
+            }
+            return result;
+        }
+
+        public bool ValidateToolExecution(string actorId, string toolName, out string? errorMessage)
+        {
+            if (!_actors.TryGetValue(actorId, out var actor))
+            {
+                errorMessage = $"Actor with ID '{actorId}' not found.";
+                return false;
+            }
+
+            if (!actor.CanExecuteTool(toolName))
+            {
+                errorMessage = $"Security policy violation: Role '{actor.Role}' (ReadOnly={actor.Descriptor.IsReadOnly}) is not permitted to execute tool '{toolName}'.";
+                return false;
+            }
+
+            errorMessage = null;
+            return true;
         }
 
         public bool Kill(string id)

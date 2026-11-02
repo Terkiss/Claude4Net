@@ -54,7 +54,7 @@ namespace Claude4Net.Commands
             new Command { Name = "cd", Description = "설정된 작업 공간 내에서 하위 디렉토리 이동", Handler = FileCommands.HandleCd },
 
             // --- [에이전트/목표/조정/트랜잭션] ---
-            new Command { Name = "goal", Description = "자율 목표 에이전트 실행 (goal <목표> | show | clear) — 목표 달성 시까지 자율 수행", Handler = AgentGoalCommands.HandleGoal },
+            new Command { Name = "goal", Description = "자율 목표 에이전트 실행 (goal <목표> [--max=150] | show | clear) — 최대 150턴 완수 추진", Handler = AgentGoalCommands.HandleGoal },
             new Command { Name = "coordinate", Description = "태스크 기획(Planning) -> 실행(Execution) -> 검증(Verification) 3단계 조정", Handler = AgentGoalCommands.HandleCoordinate },
             new Command { Name = "routine", Description = "주기적 및 이벤트 기반 루틴 관리 (list | show | add | enable | disable | delete | run)", Handler = AgentGoalCommands.HandleRoutine },
             new Command { Name = "handoff", Description = "다른 에이전트/세션 인계를 위한 핸드오프 기록 생성 및 저장", Handler = AgentGoalCommands.HandleHandoff },

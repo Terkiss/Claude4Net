@@ -43,13 +43,13 @@ namespace Claude4Net.Tests
         }
 
         [Fact]
-        public void ServerOptions_Defaults_AreLoopbackAndResourceBound()
+        public void ServerOptions_Defaults_ArePublicAndResourceBound()
         {
             Type optionsType = GetRequiredOptionsType();
             object options = Activator.CreateInstance(optionsType)!;
 
-            Assert.Equal("127.0.0.1", GetRequiredProperty(options, "BindAddress"));
-            Assert.False((bool)GetRequiredProperty(options, "AllowRemote"));
+            Assert.Equal("0.0.0.0", GetRequiredProperty(options, "BindAddress"));
+            Assert.True((bool)GetRequiredProperty(options, "AllowRemote"));
             Assert.Equal(1_048_576L, Convert.ToInt64(GetRequiredProperty(options, "MaxRequestBodyBytes")));
             Assert.Equal(TimeSpan.FromMinutes(10), GetRequiredProperty(options, "RequestTimeout"));
             Assert.Equal(16, GetRequiredProperty(options, "MaxConcurrentRequests"));
@@ -74,7 +74,8 @@ namespace Claude4Net.Tests
             {
                 Port = GetAvailablePort(),
                 ApiKey = TestApiKey,
-                BindAddress = "192.0.2.10"
+                BindAddress = "192.0.2.10",
+                AllowRemote = false
             };
 
             InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(
@@ -94,7 +95,8 @@ namespace Claude4Net.Tests
                 Port = GetAvailablePort(),
                 ApiKey = TestApiKey,
                 BindAddress = "192.0.2.10",
-                AllowRemote = true
+                AllowRemote = true,
+                RequireCertificateForRemote = true
             };
 
             InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(
@@ -149,7 +151,7 @@ namespace Claude4Net.Tests
         [InlineData("0.0.0.0")]
         [InlineData("::")]
         [InlineData("*")]
-        public void ServerOptions_WildcardBind_IsRejectedWithoutStartingServer(string wildcard)
+        public void ServerOptions_WildcardBind_IsAccepted(string wildcard)
         {
             Type optionsType = GetRequiredOptionsType();
             object options = Activator.CreateInstance(optionsType)!;
@@ -158,7 +160,7 @@ namespace Claude4Net.Tests
 
             Exception? error = Record.Exception(() => bindAddress!.SetValue(options, wildcard));
 
-            Assert.NotNull(error);
+            Assert.Null(error);
         }
 
         [Fact]
@@ -306,6 +308,7 @@ namespace Claude4Net.Tests
                 {
                     BindAddress = "192.0.2.10",
                     AllowRemote = true,
+                    RequireCertificateForRemote = true,
                     ApiKey = new string('s', 31),
                     CertificatePath = certificatePath,
                     CertificatePasswordEnvironmentVariable = environmentVariable
@@ -320,6 +323,7 @@ namespace Claude4Net.Tests
                 {
                     BindAddress = "192.0.2.10",
                     AllowRemote = true,
+                    RequireCertificateForRemote = true,
                     ApiKey = new string('s', 32),
                     CertificatePath = certificatePath,
                     CertificatePasswordEnvironmentVariable = environmentVariable

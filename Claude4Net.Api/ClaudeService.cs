@@ -85,22 +85,77 @@ namespace Claude4Net.Api
             var anthropicTools = new List<object>();
             if (tools != null)
             {
-                foreach (var t in tools)
+                var toolsList = tools.ToList();
+                for (int i = 0; i < toolsList.Count; i++)
                 {
+                    var t = toolsList[i];
                     object parameters = t.InputSchema ?? (object)new { type = "object", properties = new { }, required = new string[] { } };
-                    anthropicTools.Add(new { name = t.Name, description = t.Description, input_schema = parameters });
+
+                    if (i == toolsList.Count - 1)
+                    {
+                        anthropicTools.Add(new { name = t.Name, description = t.Description, input_schema = parameters, cache_control = new { type = "ephemeral" } });
+                    }
+                    else
+                    {
+                        anthropicTools.Add(new { name = t.Name, description = t.Description, input_schema = parameters });
+                    }
                 }
             }
 
-            // Build the system prompt
-            string systemPrompt = new SystemPromptBuilder().Build("claude");
+            // Build the system prompt with cache_control
+            string systemPromptStr = new SystemPromptBuilder().Build("claude");
+            var systemPromptObj = new[]
+            {
+                new { type = "text", text = systemPromptStr, cache_control = new { type = "ephemeral" } }
+            };
+
+            // Inject cache_control to the latest message
+            var clonedMessages = new List<object>();
+            for (int i = 0; i < _messageHistory.Count; i++)
+            {
+                var originalMsg = JsonSerializer.Deserialize<JsonElement>(JsonSerializer.Serialize(_messageHistory[i]));
+                if (i == _messageHistory.Count - 1)
+                {
+                    var role = originalMsg.GetProperty("role").GetString();
+                    var contentElement = originalMsg.GetProperty("content");
+
+                    var newContent = new List<object>();
+                    if (contentElement.ValueKind == JsonValueKind.String)
+                    {
+                        newContent.Add(new { type = "text", text = contentElement.GetString(), cache_control = new { type = "ephemeral" } });
+                    }
+                    else if (contentElement.ValueKind == JsonValueKind.Array)
+                    {
+                        var arr = contentElement.EnumerateArray().ToList();
+                        for (int j = 0; j < arr.Count; j++)
+                        {
+                            var blockJson = arr[j].GetRawText();
+                            if (j == arr.Count - 1)
+                            {
+                                var dict = JsonSerializer.Deserialize<Dictionary<string, object>>(blockJson) ?? new Dictionary<string, object>();
+                                dict["cache_control"] = new { type = "ephemeral" };
+                                newContent.Add(dict);
+                            }
+                            else
+                            {
+                                newContent.Add(JsonSerializer.Deserialize<object>(blockJson)!);
+                            }
+                        }
+                    }
+                    clonedMessages.Add(new { role = role, content = newContent.ToArray() });
+                }
+                else
+                {
+                    clonedMessages.Add(_messageHistory[i]);
+                }
+            }
 
             var payload = new
             {
                 model = actualModel,
                 max_tokens = 4096,
-                system = systemPrompt,
-                messages = _messageHistory,
+                system = systemPromptObj,
+                messages = clonedMessages,
                 tools = anthropicTools.Any() ? anthropicTools : null,
                 stream = true
             };
@@ -111,7 +166,23 @@ namespace Claude4Net.Api
             // Process Anthropic streaming events
             await foreach (var evt in _client.CreateMessageStreamAsync(payload, ct))
             {
-                if (evt.Type == "content_block_start")
+                if (evt.Type == "message_start")
+                {
+                    if (evt.Data.TryGetProperty("message", out var msg) && msg.TryGetProperty("usage", out var usage))
+                    {
+                        if (usage.TryGetProperty("input_tokens", out var input)) finalResult.InputTokens = input.GetInt32();
+                        if (usage.TryGetProperty("cache_creation_input_tokens", out var create)) finalResult.CacheCreationInputTokens = create.GetInt32();
+                        if (usage.TryGetProperty("cache_read_input_tokens", out var read)) finalResult.CacheReadInputTokens = read.GetInt32();
+                    }
+                }
+                else if (evt.Type == "message_delta")
+                {
+                    if (evt.Data.TryGetProperty("usage", out var usage))
+                    {
+                        if (usage.TryGetProperty("output_tokens", out var output)) finalResult.OutputTokens = output.GetInt32();
+                    }
+                }
+                else if (evt.Type == "content_block_start")
                 {
                     var block = evt.Data.GetProperty("content_block");
                     if (block.GetProperty("type").GetString() == "tool_use")

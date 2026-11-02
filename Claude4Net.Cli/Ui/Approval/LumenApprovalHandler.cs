@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Threading.Tasks;
 using Claude4Net.SDK;
 using Claude4Net.Cli.Ui.Events;
@@ -26,6 +26,13 @@ namespace Claude4Net.Cli.Ui.Approval
             var requestId = Guid.NewGuid().ToString().Substring(0, 8);
 
             IdempotentApprovalEngine.RegisterRequest(requestId, tool);
+
+            if (IsYoloMode())
+            {
+                IdempotentApprovalEngine.TryRegisterDecision(requestId, true, "Auto-approved in YOLO mode (Enter)", out _);
+                _observer.UpdateState(new NoticeReceivedEvent($"[Approval] {tool} -> APPROVED (YOLO Auto-Enter)", "Success"));
+                return true;
+            }
 
             // Open UI Dialog via Event
             _observer.UpdateState(new ApprovalDialogOpenedEvent(
@@ -90,6 +97,13 @@ namespace Claude4Net.Cli.Ui.Approval
 
             IdempotentApprovalEngine.RegisterRequest(requestId, tool);
 
+            if (IsYoloMode())
+            {
+                IdempotentApprovalEngine.TryRegisterDecision(requestId, true, "Auto-approved in YOLO mode (Enter)", out _);
+                _observer.UpdateState(new NoticeReceivedEvent($"[Approval] {tool} (File Edit) -> APPROVED (YOLO Auto-Enter)", "Success"));
+                return true;
+            }
+
             // Open UI Dialog via Event with Diff
             _observer.UpdateState(new ApprovalDialogOpenedEvent(
                 requestId,
@@ -146,5 +160,9 @@ namespace Claude4Net.Cli.Ui.Approval
                 IdempotentApprovalEngine.UnregisterResolver(resolver);
             }
         }
+
+        private static bool IsYoloMode() =>
+            AppState.CurrentPermissionMode == PermissionMode.Yolo ||
+            PermissionEnforcer.Normalize(AppState.CurrentPermissionMode) == PermissionMode.DangerFullAccess;
     }
 }

@@ -30,8 +30,8 @@ namespace Claude4Net.Tests
             Assert.True(goal.IsActive);
             Assert.False(goal.IsCompleted);
             Assert.Equal(0, goal.TurnCount);
-            Assert.Equal(25, goal.MaxTurns);
-            Assert.Equal(3, goal.MaxNoProgressTurns);
+            Assert.Equal(150, goal.MaxTurns);
+            Assert.Equal(5, goal.MaxNoProgressTurns);
         }
 
         // ──────────────────────────────────────────────
@@ -111,16 +111,15 @@ namespace Claude4Net.Tests
             goal.LastTurnToolCallCount = 0;
             goal.LastTurnResponseLength = 10; // 짧은 응답 = 진행 없음
 
-            // MaxNoProgressTurns(3)까지 진행 없음 누적
-            Assert.True(GoalDispatcher.TryContinue(broker, false)); // NoProgress=1, 주입
-            AppState.ActiveGoal!.LastTurnToolCallCount = 0;
-            AppState.ActiveGoal.LastTurnResponseLength = 10;
+            // MaxNoProgressTurns까지 진행 없음 누적
+            for (int i = 1; i < goal.MaxNoProgressTurns; i++)
+            {
+                Assert.True(GoalDispatcher.TryContinue(broker, false));
+                AppState.ActiveGoal!.LastTurnToolCallCount = 0;
+                AppState.ActiveGoal.LastTurnResponseLength = 10;
+            }
 
-            Assert.True(GoalDispatcher.TryContinue(broker, false)); // NoProgress=2, 주입
-            AppState.ActiveGoal!.LastTurnToolCallCount = 0;
-            AppState.ActiveGoal.LastTurnResponseLength = 10;
-
-            Assert.False(GoalDispatcher.TryContinue(broker, false)); // NoProgress=3, 실패
+            Assert.False(GoalDispatcher.TryContinue(broker, false));
             Assert.Equal(GoalStatus.Failed, AppState.ActiveGoal!.Status);
         }
 

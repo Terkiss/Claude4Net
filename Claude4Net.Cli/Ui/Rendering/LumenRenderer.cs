@@ -115,6 +115,14 @@ public class LumenRenderer(
         _terminalRenderer.Render(frame);
     }
 
+    public void Reset()
+    {
+        if (_lumenModeEnabled)
+        {
+            _terminalRenderer.Reset();
+        }
+    }
+
     public void Shutdown()
     {
         if (_lumenModeEnabled)

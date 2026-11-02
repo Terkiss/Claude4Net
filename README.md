@@ -354,6 +354,13 @@ Claude4Net serves standard OpenAI REST API endpoints (`http://127.0.0.1:7836/v1`
 * **API Key**: Any placeholder string or environment variable
 * **Model ID**: `qwen/qwen3.8-max` or `antigravity/claude-sonnet-4-6-thinking`
 
+### 3. OpenAI-Compatible Image Generation & Editing API (`/v1/images/*`)
+* **Text-to-Image / Img2Img**: `POST http://127.0.0.1:7836/v1/images/generations`
+  * JSON payload: `{"prompt": "...", "model": "antigravity/generate_image", "response_format": "url", "image": "data:image/png;base64,..."}`
+* **Image Editing & Multi-Reference Synthesis**: `POST http://127.0.0.1:7836/v1/images/edits`
+  * Accepts multipart/form-data with attached reference images (up to 3 images) routed directly to Antigravity CLI's native `generate_image(ImagePaths)` tool.
+* **Local Static File Serving**: `GET http://127.0.0.1:7836/v1/files/images/{id}.png` (Protected by 5-layer path confinement)
+
 ---
 
 ## ⌨️ Command Cheat Sheet
@@ -371,7 +378,7 @@ Claude4Net provides intuitive Slash (`/`) and Bang (`!`) commands:
 | `/audit` | Show recent security audit logs | `/audit` |
 | `/plan` | Toggle Plan/Dry-Run simulation mode | `/plan` |
 | `/setworkspace` | Set working directory workspace path | `/setworkspace D:\Projects\App` |
-| `/goal` | Set autonomous goal loop (`goal <objective> \| show \| clear`) | `/goal Implement authentication API` |
+| `/goal` | Set autonomous goal loop (pushes model up to 150 turns, `goal <objective> [--max=150] \| show \| clear`) | `/goal Implement authentication API` |
 | `/coordinate` | Orchestrate tasks through Planning -> Execution -> Verification | `/coordinate list` |
 | `/verify` | Run default-fail verification check on code & tests | `/verify` |
 | `/spec` | Manage SeedSpec requirements and acceptance criteria | `/spec show` |

@@ -57,3 +57,6 @@ android/**/build/
 android/**/.cxx/
 android/**/.externalNativeBuild/
 node_modules/
+MapleScouter/
+[Pp]ublish/
+scratch/
