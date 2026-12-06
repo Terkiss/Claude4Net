@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
 using Claude4Net.SDK.Actors;
 
 namespace Claude4Net.Runtime.Actors
@@ -53,8 +54,8 @@ namespace Claude4Net.Runtime.Actors
     }
 
     /// <summary>
-    /// 분리된 WorkerAgentTask 간에 공유 컨텍스트를 스레드 안전하게 조율하는 공유 블랙보드 저장소입니다.
-    /// 읽기는 불변 스냅샷을 통해 원자적으로 제공하며, 쓰기는 최종 마일스톤 결과 단위로 직렬화하여 커밋합니다.
+    /// 분리된 WorkerAgentTask 간에 공유 컨텍스트와 무락(Lock-Free) #seq 전술 무전망(Tactical Radio)을
+    /// 스레드 안전하게 조율하는 공유 블랙보드 저장소입니다.
     /// </summary>
     public class SharedContextBlackboard
     {
@@ -64,6 +65,8 @@ namespace Claude4Net.Runtime.Actors
         private readonly ConcurrentDictionary<string, string> _directives = new(StringComparer.OrdinalIgnoreCase);
         private readonly ConcurrentDictionary<string, SubagentTaskResult> _milestones = new(StringComparer.OrdinalIgnoreCase);
         private readonly ConcurrentDictionary<string, string> _variables = new(StringComparer.OrdinalIgnoreCase);
+        private readonly ConcurrentQueue<TacticalRadioMessage> _radioLog = new();
+        private long _radioSeq;
 
         public void SetDirective(string key, string directive)
         {
@@ -101,6 +104,46 @@ namespace Claude4Net.Runtime.Actors
             return result;
         }
 
+        /// <summary>
+        /// Posts a broadcast message onto the lock-free Tactical Radio board with a strictly monotonic <c>#seq</c>.
+        /// </summary>
+        public TacticalRadioMessage PostRadio(string senderId, string content, string channel = "general")
+        {
+            long seq = Interlocked.Increment(ref _radioSeq);
+            var msg = new TacticalRadioMessage
+            {
+                Seq = seq,
+                SenderId = string.IsNullOrWhiteSpace(senderId) ? "anonymous" : senderId.Trim(),
+                Channel = string.IsNullOrWhiteSpace(channel) ? "general" : channel.Trim(),
+                Content = content ?? string.Empty,
+                Timestamp = DateTime.UtcNow
+            };
+            _radioLog.Enqueue(msg);
+            return msg;
+        }
+
+        /// <summary>
+        /// Reads all Tactical Radio messages with <c>Seq &gt; sinceSeq</c> ordered monotonically by <c>Seq</c>.
+        /// </summary>
+        public IReadOnlyList<TacticalRadioMessage> ReadRadioSince(long sinceSeq = 0, string? channel = null)
+        {
+            string? trimmedChannel = string.IsNullOrWhiteSpace(channel) ? null : channel.Trim();
+            return _radioLog
+                .Where(m => m.Seq > sinceSeq &&
+                            (trimmedChannel == null || string.Equals(m.Channel, trimmedChannel, StringComparison.OrdinalIgnoreCase)))
+                .OrderBy(m => m.Seq)
+                .ToList();
+        }
+
+        /// <summary>
+        /// Resets the Tactical Radio log and sequence counter back to 0.
+        /// </summary>
+        public void ResetRadio()
+        {
+            while (_radioLog.TryDequeue(out _)) { }
+            Interlocked.Exchange(ref _radioSeq, 0);
+        }
+
         public BlackboardSnapshot GetSnapshot()
         {
             return new BlackboardSnapshot(
@@ -115,6 +158,7 @@ namespace Claude4Net.Runtime.Actors
             _directives.Clear();
             _milestones.Clear();
             _variables.Clear();
+            ResetRadio();
         }
     }
 }

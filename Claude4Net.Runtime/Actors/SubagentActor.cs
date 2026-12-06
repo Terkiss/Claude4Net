@@ -3,12 +3,13 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
+using Claude4Net.SDK;
 using Claude4Net.SDK.Actors;
 
 namespace Claude4Net.Runtime.Actors
 {
     /// <summary>
-    /// 독립된 컨텍스트와 인메모리 메시징 채널을 보유한 개별 서브에이전트 액터 인스턴스입니다.
+    /// 독립된 컨텍스트, 전용 LLM 세션 핸들(SessionProvider), 인메모리 메시징 채널을 보유한 개별 서브에이전트 액터 인스턴스입니다.
     /// </summary>
     public class SubagentActor
     {
@@ -22,6 +23,16 @@ namespace Claude4Net.Runtime.Actors
         public string Role => _descriptor.Role;
         public SubagentState State => _state;
         public SubagentActorDescriptor Descriptor => _descriptor;
+
+        /// <summary>
+        /// Dedicated isolated <see cref="ILLMProvider"/> bound to this actor across multi-turn dispatches and Rework cycles.
+        /// </summary>
+        public ILLMProvider? SessionProvider { get; set; }
+
+        /// <summary>
+        /// Identifier of the provider currently bound to <see cref="SessionProvider"/>.
+        /// </summary>
+        public string? SessionProviderId { get; set; }
 
         public SubagentActor(SubagentActorDescriptor descriptor)
         {
@@ -48,6 +59,16 @@ namespace Claude4Net.Runtime.Actors
 
         public async Task<SubagentTaskResult> ExecuteTaskAsync(string taskPrompt, Func<SubagentActor, string, CancellationToken, Task<SubagentTaskResult>> runner, CancellationToken ct = default)
         {
+            if (_state == SubagentState.Cancelled)
+            {
+                return new SubagentTaskResult
+                {
+                    SubagentId = Id,
+                    IsSuccess = false,
+                    ErrorMessage = "Actor has been cancelled."
+                };
+            }
+
             using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token, ct);
             _state = SubagentState.Running;
             var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -103,6 +124,12 @@ namespace Claude4Net.Runtime.Actors
         {
             _cts.Cancel();
             _state = SubagentState.Cancelled;
+            if (SessionProvider is IDisposable disp)
+            {
+                try { disp.Dispose(); } catch { }
+            }
+            SessionProvider = null;
+            SessionProviderId = null;
         }
     }
 }

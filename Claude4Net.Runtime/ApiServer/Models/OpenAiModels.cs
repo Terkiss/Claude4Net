@@ -31,6 +31,10 @@ namespace Claude4Net.Runtime.ApiServer.Models
         [JsonPropertyName("max_completion_tokens")]
         public int? MaxCompletionTokens { get; set; }
 
+        [JsonPropertyName("reasoning_effort")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? ReasoningEffort { get; set; }
+
         public int? EffectiveMaxTokens => MaxCompletionTokens ?? MaxTokens;
 
         [JsonPropertyName("top_p")]

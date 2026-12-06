@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Claude4Net.Runtime.ApiServer.Models;
+using Claude4Net.SDK;
 
 namespace Claude4Net.Runtime.ApiServer;
 
@@ -22,6 +23,8 @@ internal static class OpenAiRequestValidator
     {
         if (request is null) return Invalid("request", "The request payload cannot be null.");
         if (string.IsNullOrWhiteSpace(request.Model)) return Invalid("model", "The model field is required and cannot be blank.");
+        if (request.ReasoningEffort is not null && !EffortScope.IsValidEffort(request.ReasoningEffort, out _))
+            return Invalid("reasoning_effort", "reasoning_effort must be one of: low, medium, high, xhigh, max.");
         if (request.Messages is null || request.Messages.Count == 0) return Invalid("messages", "Messages must be a non-empty array.");
 
         foreach (ChatMessageDto? message in request.Messages)

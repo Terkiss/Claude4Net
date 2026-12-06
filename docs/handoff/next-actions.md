@@ -4,19 +4,18 @@
 
 ## Active Actions
 
-### Action: Run Ralph Loop Final Control & Present Commit Checkpoint
+### Action: Final Approach Control Inspection & Present Commit Checkpoint
 
 - Status: approved
 - Skill: `verify-change`
 - Priority: P1
-- Reason: Complete independent Read-Only verification (`first-reviewer`, `tech-expert`, `universal-final-controller`, `final-approach-control`) for `SPEC-20261206-GEMINI4-CARBON-V6` before requesting Master's commit approval.
-- Verification: `dotnet build Claude4Net.slnx -c Release`, `dotnet test Claude4Net.Tests/Claude4Net.Tests.csproj -c Release --no-build --filter "FullyQualifiedName!~OfficialOpenAiSdkBlackBoxIntegrationTests"`, and `git diff --check`.
+- Reason: `SPEC-20261206-RUNTIME-V31` (`Cards 1–4`) passed `First Reviewer` (`PASS`), `Tech Expert` (`ARCHITECTURALLY ACCEPTABLE`), and full `1,265 / 1,265` Release test verification (`0 Errors, 0 Warnings`); execute Final Approach Control raw Git checks before requesting Master's commit approval.
+- Verification: `dotnet build Claude4Net.slnx -c Release` (`0 Errors, 0 Warnings`), `1,265 / 1,265` tests passing, and `git diff --check` (`exit_code == 0`).
 
 #### Steps
 
-- Dispatch `first-reviewer` (`Model="pro"`) and `tech-expert` (`Model="pro"`) over the unified diff for Cards 1–4.
-- Dispatch `universal-final-controller` (`Model="flash"`) and `final-approach-control` (`Model="flash"`) to verify raw exit codes and Git staging state (`APPROVED FOR COMMIT ONLY`).
-- Present consolidated verification report to Master for explicit commit confirmation.
+- Dispatch `final-approach-control` (`Model="flash"`) to verify raw Git working tree/index hygiene (`APPROVED FOR COMMIT ONLY`).
+- Present consolidated verification report to Master for explicit commit confirmation on branch `experiment`.
 
 ### Action: Optional Host Python `openai` SDK Environment Provisioning
 
@@ -33,6 +32,6 @@
 
 ## Handoff Notes
 
-- Key spec: `docs/specs/gemini4_carbon_modernization.spec.md` (`SPEC-20261206-GEMINI4-CARBON-V6`).
+- Key spec: `docs/specs/claude4net_v3_1_runtime_modernization.spec.md` (`SPEC-20261206-RUNTIME-V31`).
 - Out-of-scope guards: Do not modify `docs/ebook/**`, `Claude4Net.MyPlugins/ImageEngineTool.cs`, `.agents/**`, `AGENTS.md`, or `Terukirdo_Protocol_v6.0.md`.
 - Do not duplicate completed decisions from `docs/handoff/decisions.md`.

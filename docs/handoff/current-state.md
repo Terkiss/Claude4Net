@@ -4,27 +4,27 @@
 
 ## Snapshot
 
-- Date: `2026-12-06`
-- Focus: Gemini 4 Carbon Modernization, Antigravity CLI `v1.5.23` 20-Slug Alignment & Terukirdo Protocol `v6.0` Context Synchronization (`SPEC-20261206-GEMINI4-CARBON-V6`)
-- Last changed: `Claude4Net.Api/*`, `Claude4Net.SDK/*`, `Claude4Net.Runtime/*`, `Claude4Net.Commands/*`, `Claude4Net.Dashboard*`, `Claude4Net.Tests/*`, `MEMORY.md`, `docs/handoff/*`, `README*.md`
-- Last verified: `dotnet build Claude4Net.slnx -c Release` (`0 Errors, 0 Warnings`), `1,254 / 1,254` tests passing (`0 Failed, 0 Skipped`), `validate_spec_lock.py` (`exit_code == 0`), `validate_harness.py` (`exit_code == 0`)
+- Date: `2026-12-07`
+- Focus: Claude4Net v3.1 Deep Runtime Modernization — Full-Stack `EffortLevel` (`xhigh`) & Extended Thinking, Hybrid AGY `--conversation` Delta Session, Zero-Duplication Handler Facade & Terukirdo `v6.0` 9-Role Multi-Turn Actor Engine (`SPEC-20261206-RUNTIME-V31` — `COMPLETED`)
+- Last changed: `Claude4Net.SDK/*`, `Claude4Net.Api/*`, `Claude4Net.Cli/*`, `Claude4Net.Runtime/*`, `Claude4Net.Commands/*`, `Claude4Net.Tests/RuntimeV31ModernizationTests.cs`, `docs/specs/claude4net_v3_1_runtime_modernization.spec.md`, `MEMORY.md`, `docs/handoff/*`, `docs/Terukirdo_Trajectory.txt`
+- Last verified: `dotnet build Claude4Net.slnx -c Release` (`0 Errors, 0 Warnings`), `1,265 / 1,265` tests passing (`0 Failed`), `First Reviewer: PASS`, `Tech Expert: ARCHITECTURALLY ACCEPTABLE`, `validate_spec_lock.py` (`exit_code == 0`), `git diff --check` (`exit_code == 0`)
 
 ## In Progress
 
-- None — `SPEC-20261206-GEMINI4-CARBON-V6` Ralph Loop verification completed.
+- None — `SPEC-20261206-RUNTIME-V31` implementation and verification completed; awaiting Master commit instruction on branch `experiment`.
 
 ## Recently Changed
 
-- **Card_1 (Providers, Catalog, CLI `/model` & Telemetry)**: `GeminiCliProvider.NormalizeAgyModel` now normalizes all 20 Antigravity CLI `v1.5.23` slugs (`gemini-4-carbon-*`, `gemini-4-neon-*`, `gemini-4-hydrogen-*`, `gemini-pro-orchestrator*`, `claude-opus-5-5-*`, `claude-sonnet-5-5-*`) and remaps legacy `3.x`/`4.6`/`gpt-oss-120b` identifiers; `GeminiProvider` supports `gemini-4` `thinkingConfig` (`LOW`/`MEDIUM`/`HIGH`) and `2M` Carbon context limits; `ProviderRegistry`, `ApiModelCatalog`, both `ProviderCommands`, `PricingEngine`, and telemetry engines are synchronized.
-- **Card_2 (Defaults, 6-Role Presets, Embedded Protocol `v6.0` & Dashboard)**: `AppState.ActiveModel`, `SettingsManager`, and `SmartRouter` default to `gemini-4-carbon-high`; `SelfHealingService` rate-limit recovery points to `gemini-4-hydrogen-high`; `SubagentRolePresets` aligns all 6 Ralph Loop roles to Gemini 4 Carbon/Hydrogen with strict `IsReadOnly` isolation; `TerukirdoProtocolResolver` embeds `v6.0` `(6, 0, 0)`; `AgentLoop` guards null mock conversation histories; Blazor dashboard badges show `v6.0` and `Gemini-4-Carbon`.
-- **Card_3 (Unit & Integration Verification)**: Updated authorized baseline assertions (`SubagentRolePresetTests`, `TerukirdoCoreTests`, `TeruTeruPandasTelemetryTests`, `TerukirdoProtocolResolverTests`, `K031ProviderDescriptorTests`, `K072ProviderPrecedenceTests`, `K093SelfHealingV2Tests`, `OpenAiApiServerTests`, `CliParityV3Tests`) and added `Claude4Net.Tests/Gemini4CarbonModernizationTests.cs`.
-- **Card_4 (4-Tier Memory, Handoff & Multilingual READMEs)**: Restructured `MEMORY.md` into Hot/Warm/Cold/Archived tiers and synchronized `docs/handoff/*` plus `README.md`, `README.ko.md`, and `README.ja.md`.
+- **Card_1 (Full-Stack `EffortLevel`, `EffortScope`, Extended Thinking & `:7836` `reasoning_effort`)**: Added `EffortScope` (`AsyncLocal<string?>`), `AppState.ActiveEffort`, `--effort xhigh` in `CliOptions`, `GeminiProvider` `thinkingLevel` + `maxOutputTokens` scaling (`8192`–`65536`) + `ThinkingDelta`, `ClaudeService` Extended Thinking (`thinking.budget_tokens`, `max_tokens = budget_tokens + 8192`, `thinking_delta`, `signature_delta` preservation before `tool_use`), and `:7836` `ChatCompletionRequest.ReasoningEffort` validation + `EffortScope.Begin(...)` isolation.
+- **Card_2 (`GeminiCliProvider` Hybrid `--conversation` Delta Session & Handler SSOT Facade)**: Added `conversation_id` capture, `--conversation <id>` Turn 2+ delta prompts, `--effort` CLI forwarding, and transparent cold-bootstrap fallback on `GeminiCliProvider`; added `/effort` command; unified all 6 duplicated command handlers into `Claude4Net.Runtime.Handlers` with 1-line facades in `Claude4Net.Commands.Handlers`.
+- **Card_3 (Terukirdo `v6.0` 9-Role Multi-Turn Actor Engine, Slash-Lock & `TacticalRadio`)**: Expanded `SubagentRolePresets` to 9 roles (`Legion-Commander` `SlashOnly = true`, write access confined strictly to `AGY-Worker` and `Legion-Worker`), added `ProviderRegistry.CreateIsolatedProvider` + `RoleScopedToolRegistry` + `SubagentActor.SessionProvider` handle reuse, upgraded `SubagentTool` and `WorkerAgentTask` to multi-turn `MaxTurns` loops with canonical `tool_result` envelopes, registered `/agent-legion` & `/legion` (`LegionExecutionScope`), and implemented lock-free `#seq` `TacticalRadio` on `SharedContextBlackboard`.
+- **Card_4 (`RuntimeV31ModernizationTests` & 4-Tier Memory Sync)**: Added `Claude4Net.Tests/RuntimeV31ModernizationTests.cs` covering `AC-1` through `AC-5` end-to-end and synchronized `MEMORY.md`, `docs/handoff/*`, and `docs/Terukirdo_Trajectory.txt`.
 
 ## Next Continuation Point
 
-- Awaiting Master approval for `git commit` on branch `experiment`.
+- Awaiting Master approval for `git commit` on branch `experiment` following Final Approach Control inspection.
 
 ## Known Risks
 
 - `OfficialOpenAiSdkBlackBoxIntegrationTests` requires a host Python environment with the `openai` pip package (`CLAUDE4NET_TEST_PYTHON`); on hosts where `PyManager\python.exe` lacks `openai` and `WindowsApps\python.exe` exits `9009`, it is classified `BLOCKED_ENVIRONMENT`.
-- `docs/ebook/**` and `Claude4Net.MyPlugins/ImageEngineTool.cs` (`gemini-3.1-flash-image-preview`) are intentionally preserved untouched per Master's scope boundary.
+- `docs/ebook/**`, `Claude4Net.MyPlugins/ImageEngineTool.cs`, and `.agents/**` are preserved untouched per Master's scope boundary.

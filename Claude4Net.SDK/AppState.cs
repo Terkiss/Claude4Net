@@ -86,6 +86,8 @@ namespace Claude4Net.SDK
         public static bool IsProviderExplicitlySet { get; set; } = false;
         /// <summary> 현재 사용 중인 모델 이름 </summary>
         public static string ActiveModel { get; set; } = "gemini-4-carbon-high";
+        /// <summary> 명시적 추론 강도 오버라이드 (low|medium|high|xhigh|max, null이면 모델 기본값 사용) </summary>
+        public static string? ActiveEffort { get; set; } = null;
 
         /// <summary> 현재 활성화된 자율 실행 목표 (!goal) </summary>
         public static GoalState? ActiveGoal { get; set; } = null;

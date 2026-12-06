@@ -586,6 +586,47 @@ namespace Claude4Net.Runtime
             return RequestProviderLease.NonOwning(provider);
         }
 
+        public ILLMProvider? CreateIsolatedProvider(string providerId, IServiceProvider serviceProvider, IToolRegistry toolRegistry)
+        {
+            var descriptor = Get(providerId);
+            if (descriptor != null)
+            {
+                var diFactories = serviceProvider.GetService<IEnumerable<IProviderFactory>>();
+                var factory = diFactories?.FirstOrDefault(f => f.CanCreate(descriptor)) ??
+                              _factories.FirstOrDefault(f => f.CanCreate(descriptor));
+
+                if (factory != null)
+                {
+                    return factory.CreateIsolatedProvider(descriptor, serviceProvider, toolRegistry);
+                }
+            }
+
+            if (string.Equals(providerId, "gemini-cli", StringComparison.OrdinalIgnoreCase))
+            {
+                return new Claude4Net.Api.GeminiCliProvider(toolRegistry);
+            }
+            if (string.Equals(providerId, "antigravity-cli", StringComparison.OrdinalIgnoreCase))
+            {
+                return new Claude4Net.Api.AntigravityCliProvider(toolRegistry);
+            }
+
+            var httpFactory = serviceProvider.GetService<System.Net.Http.IHttpClientFactory>();
+            if (httpFactory != null)
+            {
+                return (providerId ?? string.Empty).ToLowerInvariant() switch
+                {
+                    "gemini" => new Claude4Net.Api.GeminiProvider(httpFactory.CreateClient("Gemini"), toolRegistry),
+                    "claude" => new Claude4Net.Api.ClaudeService(new Claude4Net.Api.AnthropicClient(httpFactory.CreateClient("Anthropic")), toolRegistry),
+                    "ollama" => new Claude4Net.Api.OllamaProvider(httpFactory.CreateClient("Ollama"), toolRegistry),
+                    "alibaba" or "qwen" => new Claude4Net.Api.QwenProvider(httpFactory.CreateClient("qwen"), toolRegistry),
+                    "glm" => new Claude4Net.Api.GlmProvider(httpFactory.CreateClient("glm"), toolRegistry),
+                    _ => null
+                };
+            }
+
+            return null;
+        }
+
         private ILLMProvider CreateProviderLegacy(string providerId, IServiceProvider serviceProvider)
         {
             return providerId.ToLower() switch

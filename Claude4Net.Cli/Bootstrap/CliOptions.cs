@@ -84,7 +84,7 @@ public sealed class CliOptions
     public string? ResumeSessionId { get; set; }
 
     /// <summary>
-    /// Reasoning effort level (--effort low|medium|high|max).
+    /// Reasoning effort level (--effort low|medium|high|xhigh|max).
     /// </summary>
     public string? EffortLevel { get; set; }
 
@@ -256,13 +256,13 @@ public sealed class CliOptions
             else if (arg.Equals("--effort", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
             {
                 string effort = args[++i].Trim().ToLowerInvariant();
-                if (effort is "low" or "medium" or "high" or "max")
+                if (effort is "low" or "medium" or "high" or "xhigh" or "max")
                 {
                     options.EffortLevel = effort;
                 }
                 else
                 {
-                    options.HardValidationError = $"Invalid --effort '{effort}'. Valid values: low, medium, high, max.";
+                    options.HardValidationError = $"Invalid --effort '{effort}'. Valid values: low, medium, high, xhigh, max.";
                     options.ValidationError = options.HardValidationError;
                 }
             }

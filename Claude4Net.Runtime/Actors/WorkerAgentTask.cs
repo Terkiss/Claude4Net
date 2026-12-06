@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Claude4Net.SDK;
@@ -10,7 +12,7 @@ namespace Claude4Net.Runtime.Actors
 {
     /// <summary>
     /// 메인 AgentLoop와 분리되어 독립된 백그라운드 Task(Thread Pool)에서 동작하는 경량 워커 에이전트 태스크입니다.
-    /// 독립된 LLM 프로바이더 세션과 도구 실행 파이프라인을 보유하며, 실시간 이벤트를 AgentRunObserverHub로 발행합니다.
+    /// 독립된 LLM 프로바이더 세션과 멀티턴 도구 실행 파이프라인을 보유하며, 실시간 이벤트를 AgentRunObserverHub로 발행합니다.
     /// </summary>
     public class WorkerAgentTask
     {
@@ -92,76 +94,135 @@ namespace Claude4Net.Runtime.Actors
             try
             {
                 int toolCalls = 0;
+                int executedTurns = 0;
                 string finalOutputText;
 
                 if (_provider != null)
                 {
-                    if (!string.IsNullOrWhiteSpace(_descriptor.SystemPrompt))
-                    {
-                        _provider.AddMessage(new { role = "system", content = _descriptor.SystemPrompt });
-                    }
-                    _provider.AddMessage(new { role = "user", content = taskPrompt });
+                    bool hasPriorHistory = (_provider.GetHistory()?.Count ?? 0) > 0;
+                    string turnPrompt = !hasPriorHistory && !string.IsNullOrWhiteSpace(_descriptor.SystemPrompt)
+                        ? $"[ROLE SYSTEM DIRECTIVE]\n{_descriptor.SystemPrompt}\n\n{taskPrompt}"
+                        : taskPrompt;
 
                     var textBuffer = new StringBuilder();
+                    int maxTurns = Math.Max(1, _descriptor.MaxTurns);
 
-                    await foreach (var evt in _provider.StreamQueryAsync(taskPrompt, model: _descriptor.Model, ct: token))
+                    for (int turn = 0; turn < maxTurns; turn++)
                     {
-                        if (evt.Type == LLMStreamEventType.ThinkingDelta && !string.IsNullOrEmpty(evt.Delta))
+                        var turnToolCalls = new List<ToolUseRequest>();
+                        var seenToolIds = new HashSet<string>(StringComparer.Ordinal);
+                        var turnText = new StringBuilder();
+
+                        await foreach (var evt in _provider.StreamQueryAsync(turnPrompt, model: _descriptor.Model, ct: token))
                         {
-                            await _observerHub.PublishAsync(new WorkerAgentEvent
+                            if (evt.Type == LLMStreamEventType.ThinkingDelta && !string.IsNullOrEmpty(evt.Delta))
                             {
-                                WorkerId = WorkerId,
-                                Role = Role,
-                                Type = WorkerEventType.ThinkingDelta,
-                                Payload = evt.Delta
-                            }, token);
+                                await _observerHub.PublishAsync(new WorkerAgentEvent
+                                {
+                                    WorkerId = WorkerId,
+                                    Role = Role,
+                                    Type = WorkerEventType.ThinkingDelta,
+                                    Payload = evt.Delta
+                                }, token);
+                            }
+                            else if (evt.Type == LLMStreamEventType.TextDelta && !string.IsNullOrEmpty(evt.Delta))
+                            {
+                                turnText.Append(evt.Delta);
+                                await _observerHub.PublishAsync(new WorkerAgentEvent
+                                {
+                                    WorkerId = WorkerId,
+                                    Role = Role,
+                                    Type = WorkerEventType.TokenDelta,
+                                    Payload = evt.Delta
+                                }, token);
+                            }
+                            else if (evt.Type == LLMStreamEventType.ToolCallStart && evt.ToolCall != null)
+                            {
+                                if (seenToolIds.Add(evt.ToolCall.Id))
+                                {
+                                    turnToolCalls.Add(evt.ToolCall);
+                                }
+                            }
+                            else if (evt.Type == LLMStreamEventType.Completed && evt.FinalResponse?.ToolCalls != null)
+                            {
+                                foreach (var tc in evt.FinalResponse.ToolCalls)
+                                {
+                                    if (seenToolIds.Add(tc.Id))
+                                    {
+                                        turnToolCalls.Add(tc);
+                                    }
+                                }
+                            }
                         }
-                        else if (evt.Type == LLMStreamEventType.TextDelta && !string.IsNullOrEmpty(evt.Delta))
+
+                        executedTurns++;
+                        if (turnText.Length > 0)
                         {
-                            textBuffer.Append(evt.Delta);
-                            await _observerHub.PublishAsync(new WorkerAgentEvent
-                            {
-                                WorkerId = WorkerId,
-                                Role = Role,
-                                Type = WorkerEventType.TokenDelta,
-                                Payload = evt.Delta
-                            }, token);
+                            if (textBuffer.Length > 0) textBuffer.AppendLine();
+                            textBuffer.Append(turnText);
                         }
-                        else if (evt.Type == LLMStreamEventType.ToolCallStart && evt.ToolCall != null)
+
+                        if (turnToolCalls.Count == 0)
+                        {
+                            break;
+                        }
+
+                        foreach (var tc in turnToolCalls)
                         {
                             toolCalls++;
-                            string toolName = evt.ToolCall.Name;
-
                             await _observerHub.PublishAsync(new WorkerAgentEvent
                             {
                                 WorkerId = WorkerId,
                                 Role = Role,
                                 Type = WorkerEventType.ToolCallStarted,
-                                Payload = toolName,
-                                Data = evt.ToolCall.Input
+                                Payload = tc.Name,
+                                Data = tc.Input
                             }, token);
 
-                            // 엄격한 역할 기반 도구 권한 가드
-                            if (!SubagentRolePresets.IsToolAllowedForRole(Role, toolName))
+                            if (!SubagentRolePresets.IsToolAllowedForRole(Role, tc.Name))
                             {
-                                throw new InvalidOperationException($"Security policy violation: Role '{Role}' (ReadOnly={_descriptor.IsReadOnly}) is not permitted to execute tool '{toolName}'.");
-                            }
-
-                            if (_orchestrator != null)
-                            {
-                                var toolRes = await _orchestrator.ExecuteToolAsync(evt.ToolCall, _descriptor.WorkspaceRoot ?? AppState.CurrentCwd ?? "", null, token);
-                                _provider.AddMessage(new { role = "tool", tool_use_id = evt.ToolCall.Id, content = toolRes.Content });
-
-                                await _observerHub.PublishAsync(new WorkerAgentEvent
-                                {
-                                    WorkerId = WorkerId,
-                                    Role = Role,
-                                    Type = WorkerEventType.ToolCallCompleted,
-                                    Payload = toolName,
-                                    Data = toolRes.Content
-                                }, token);
+                                throw new InvalidOperationException($"Security policy violation: Role '{Role}' (ReadOnly={_descriptor.IsReadOnly}) is not permitted to execute tool '{tc.Name}'.");
                             }
                         }
+
+                        if (_orchestrator == null)
+                        {
+                            break;
+                        }
+
+                        var turnToolResults = new List<object>(turnToolCalls.Count);
+                        string wsRoot = _descriptor.WorkspaceRoot ?? AppState.CurrentCwd ?? string.Empty;
+
+                        foreach (var tc in turnToolCalls)
+                        {
+                            var toolRes = await _orchestrator.ExecuteToolAsync(tc, wsRoot, null, token);
+                            string serializedContent = toolRes.Content switch
+                            {
+                                null => "Success",
+                                string s => s,
+                                _ => JsonSerializer.Serialize(toolRes.Content)
+                            };
+
+                            turnToolResults.Add(new
+                            {
+                                type = "tool_result",
+                                tool_use_id = tc.Id,
+                                content = serializedContent,
+                                is_error = toolRes.IsError
+                            });
+
+                            await _observerHub.PublishAsync(new WorkerAgentEvent
+                            {
+                                WorkerId = WorkerId,
+                                Role = Role,
+                                Type = WorkerEventType.ToolCallCompleted,
+                                Payload = tc.Name,
+                                Data = toolRes.Content
+                            }, token);
+                        }
+
+                        _provider.AddMessage(new { role = "user", content = turnToolResults });
+                        turnPrompt = string.Empty;
                     }
 
                     finalOutputText = textBuffer.Length > 0
@@ -172,6 +233,7 @@ namespace Claude4Net.Runtime.Actors
                 {
                     // Fallback / 테스트 환경용 결정론적 즉시 처리
                     await Task.Delay(10, token);
+                    executedTurns = 1;
                     finalOutputText = $"[Worker {WorkerId} ({Role})] Task completed: {taskPrompt}";
                 }
 
@@ -183,7 +245,7 @@ namespace Claude4Net.Runtime.Actors
                     SubagentId = WorkerId,
                     IsSuccess = true,
                     Output = finalOutputText,
-                    ExecutedTurns = 1,
+                    ExecutedTurns = executedTurns,
                     ToolCallCount = toolCalls,
                     Duration = sw.Elapsed
                 };

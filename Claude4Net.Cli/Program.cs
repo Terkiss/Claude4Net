@@ -65,7 +65,16 @@ foreach (var extraDir in options.AdditionalDirectories)
 
 if (!string.IsNullOrWhiteSpace(options.EffortLevel))
 {
+    AppState.ActiveEffort = options.EffortLevel;
     Environment.SetEnvironmentVariable("CLAUDE4NET_EFFORT_LEVEL", options.EffortLevel);
+}
+else if (EffortScope.IsValidEffort(Environment.GetEnvironmentVariable("CLAUDE4NET_EFFORT_LEVEL"), out string envEffort))
+{
+    AppState.ActiveEffort = envEffort;
+}
+else
+{
+    AppState.ActiveEffort = null;
 }
 
 // Load configuration and resolve provider/model settings precedence

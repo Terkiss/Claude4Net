@@ -446,29 +446,31 @@ namespace Claude4Net.Runtime.Handlers
             
             sb.AppendLine("[bold cyan]System Status[/]");
             sb.AppendLine();
-            sb.AppendLine($"[bold]Session ID:[/] {AppState.SessionId}");
-            sb.AppendLine($"[bold]Workspace:[/] {AppState.CurrentCwd ?? "[red]Not Set[/]"}");
-            sb.AppendLine($"[bold]Active Provider:[/] {AppState.ActiveProvider}");
-            sb.AppendLine($"[bold]Active Model:[/] {AppState.ActiveModel}");
+            sb.AppendLine($"[bold]Session ID:[/] {Markup.Escape(AppState.SessionId)}");
+            sb.AppendLine($"[bold]Workspace:[/] {(AppState.CurrentCwd != null ? Markup.Escape(AppState.CurrentCwd) : "[red]Not Set[/]")}");
+            sb.AppendLine($"[bold]Active Provider:[/] {Markup.Escape(AppState.ActiveProvider)}");
+            sb.AppendLine($"[bold]Active Model:[/] {Markup.Escape(AppState.ActiveModel)}");
+            sb.AppendLine($"[bold]Active Effort:[/] {Markup.Escape(AppState.ActiveEffort ?? "auto (model default)")}");
             sb.AppendLine($"[bold]Memory Usage:[/] {GC.GetTotalMemory(false) / 1024 / 1024} MB");
             sb.AppendLine($"[bold]Permission Mode:[/] {AppState.CurrentPermissionMode}");
             sb.AppendLine($"[bold]YOLO Mode:[/] {(AppState.CurrentPermissionMode == PermissionMode.Yolo ? "[red]ON[/]" : "[green]OFF[/]")}");
-            sb.AppendLine($"[bold]OS:[/] {Environment.OSVersion}");
-            sb.AppendLine($"[bold]Runtime:[/] {Environment.Version}");
+            sb.AppendLine($"[bold]OS:[/] {Markup.Escape(Environment.OSVersion.ToString())}");
+            sb.AppendLine($"[bold]Runtime:[/] {Markup.Escape(Environment.Version.ToString())}");
             sb.AppendLine($"[bold]Up Time:[/] {(DateTime.Now - proc.StartTime)}");
 
             var statusTable = new Table().Border(TableBorder.Rounded);
             statusTable.AddColumn("[bold cyan]Property[/]");
             statusTable.AddColumn("[bold yellow]Value[/]");
-            statusTable.AddRow("Session ID", AppState.SessionId);
-            statusTable.AddRow("Workspace", AppState.CurrentCwd ?? "[red]Not Set[/]");
-            statusTable.AddRow("Active Provider", AppState.ActiveProvider);
-            statusTable.AddRow("Active Model", AppState.ActiveModel);
+            statusTable.AddRow("Session ID", Markup.Escape(AppState.SessionId));
+            statusTable.AddRow("Workspace", AppState.CurrentCwd != null ? Markup.Escape(AppState.CurrentCwd) : "[red]Not Set[/]");
+            statusTable.AddRow("Active Provider", Markup.Escape(AppState.ActiveProvider));
+            statusTable.AddRow("Active Model", Markup.Escape(AppState.ActiveModel));
+            statusTable.AddRow("Active Effort", Markup.Escape(AppState.ActiveEffort ?? "auto (model default)"));
             statusTable.AddRow("Memory Usage", $"{GC.GetTotalMemory(false) / 1024 / 1024} MB");
             statusTable.AddRow("Permission Mode", AppState.CurrentPermissionMode.ToString());
             statusTable.AddRow("YOLO Mode", (AppState.CurrentPermissionMode == PermissionMode.Yolo ? "[red]ON[/]" : "[green]OFF[/]"));
-            statusTable.AddRow("OS", Environment.OSVersion.ToString());
-            statusTable.AddRow("Runtime", Environment.Version.ToString());
+            statusTable.AddRow("OS", Markup.Escape(Environment.OSVersion.ToString()));
+            statusTable.AddRow("Runtime", Markup.Escape(Environment.Version.ToString()));
             statusTable.AddRow("Up Time", (DateTime.Now - proc.StartTime).ToString());
 
             AnsiConsole.Write(new Panel(statusTable) { Header = new PanelHeader("System Status"), Border = BoxBorder.Rounded });
@@ -483,7 +485,7 @@ namespace Claude4Net.Runtime.Handlers
                 foreach (var task in AppState.Tasks.Values)
                 {
                     string progressStr = task is CoordinateTask ctTask ? $"{ctTask.ReadinessScore:0}%" : "N/A";
-                    taskTable.AddRow(task.Id, task.Status, progressStr);
+                    taskTable.AddRow(Markup.Escape(task.Id), Markup.Escape(task.Status), progressStr);
                 }
                 AnsiConsole.Write(new Panel(taskTable) { Header = new PanelHeader("Active Tasks"), Border = BoxBorder.Rounded });
             }

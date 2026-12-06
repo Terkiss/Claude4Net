@@ -560,3 +560,32 @@
   - First Reviewer: `PASS` (after 5/5 P3 polish closure)
   - Tech Expert: `ARCHITECTURALLY ACCEPTABLE`
   - Universal Final Controller: `PASS` (`dotnet build Claude4Net.slnx -c Release` -> 0 Errors, 0 Warnings; unfiltered test suite -> `1,254 / 1,254` Passed, 0 Failed, 0 Skipped)
+
+
+[2026-12-07T02:15:00+09:00] [GOAL_COMPLETED] [Claude4Net v3.1 Deep Runtime Modernization — Effort Wiring, Native AGY Session, SSOT Facade & v6.0 9-Role Actor Engine]
+- Spec Reference: `docs/specs/claude4net_v3_1_runtime_modernization.spec.md` (`SPEC-20261206-RUNTIME-V31`, `COMPLETED`)
+- Card 1 (Full-Stack `EffortLevel`, `EffortScope`, Extended Thinking & `:7836` `reasoning_effort`):
+  - Added `Claude4Net.SDK/EffortScope.cs` (`AsyncLocal<string?>`), `AppState.ActiveEffort`, and `xhigh` support in `Claude4Net.Cli/Bootstrap/CliOptions.cs` + `Claude4Net.Cli/Program.cs`.
+  - Updated `Claude4Net.Api/GeminiProvider.cs` (`thinkingLevel` + `maxOutputTokens` scaling up to `65536` + `ThinkingDelta`) and `Claude4Net.Api/ClaudeService.cs` (Anthropic Extended Thinking `budget_tokens` `2048`–`32000`, `max_tokens = budget_tokens + 8192`, block-index `tool_use` mapping, `thinking_delta` streaming, and `signature_delta` history preservation).
+  - Updated `Claude4Net.Runtime/ApiServer/Models/OpenAiModels.cs`, `OpenAiRequestValidator.cs`, and `Claude4NetApiServer.cs` to validate `reasoning_effort` (`400 invalid_request_error`) and isolate concurrent requests via `EffortScope.Begin(request.ReasoningEffort)`.
+- Card 2 (`GeminiCliProvider` Hybrid `--conversation` Delta Session & Zero-Duplication Handler Facade):
+  - Updated `Claude4Net.Api/GeminiCliProvider.cs` to capture `conversation_id` from `stream-json` events, forward `--effort` and stateful `--conversation <id>` with compact delta prompts on Turn 2+, reset on `SetHistory()`/`ClearHistory()`, transparently retry once in full bootstrap mode on resume failure, and preserve 100% stateless `:7836` API mode.
+  - Added `/effort` in `Claude4Net.Runtime/Handlers/ProviderCommands.cs` and `Claude4Net.Commands/CommandRegistry.cs`, and converted all 6 duplicated command handler classes in `Claude4Net.Commands/Handlers/*` into 1-line thin forwarding facades (`~2,300` duplicate lines removed).
+- Card 3 (Terukirdo v6.0 9-Role Multi-Turn Actor Engine, Handle Reuse, Slash-Lock & `TacticalRadio`):
+  - Updated `Claude4Net.SDK/Actors/SubagentModels.cs`, `Claude4Net.Runtime/Actors/SubagentRolePresets.cs` (9 roles, write access confined strictly to `AGY-Worker` & `Legion-Worker`, `Legion-Commander` `SlashOnly = true`, `RoleScopedToolRegistry`), `Claude4Net.Runtime/ProviderFactory.cs`, and `Claude4Net.Runtime/ProviderRegistry.cs` (`CreateIsolatedProvider`).
+  - Updated `Claude4Net.Runtime/Actors/SubagentActor.cs`, `SubagentActorEngine.cs`, `SubagentTool.cs`, and `WorkerAgentTask.cs` for isolated multi-turn (`MaxTurns`) tool loops, canonical `tool_result` envelopes, stateful `SessionProvider` Rework handle reuse, `inherit` resolution, and `radio_post`/`radio_read` actions.
+  - Added `Claude4Net.Runtime/Handlers/LegionCommands.cs` and registered `/agent-legion` & `/legion` in `Claude4Net.Commands/CommandRegistry.cs`; added lock-free `#seq` `TacticalRadio` on `Claude4Net.Runtime/Actors/SharedContextBlackboard.cs`.
+- Card 4 (Tests & 4-Tier Memory Sync):
+  - Created `Claude4Net.Tests/RuntimeV31ModernizationTests.cs` verifying `AC-1` through `AC-5` end-to-end (catching and resolving a broken-pipe `IOException` when `agy --conversation` exits fail-fast before consuming stdin in `GeminiCliProvider.cs`), and synchronized `MEMORY.md` and `docs/handoff/*`.
+- Raw Verification Evidence (AGY Worker Wave 1 + Wave 2):
+  - `validate_spec_lock.py --spec docs/specs/claude4net_v3_1_runtime_modernization.spec.md`: `PASS` (`exit_code == 0`)
+  - `dotnet build Claude4Net.slnx -c Release`: `PASS` (`0 Warnings, 0 Errors`, `exit_code == 0`)
+  - Wave 1 Targeted Regression (`K086CliStartupArgsTests` + `Wave3RequestValidationTests` + `OpenAiApiServerTests` + `CommandRegistryTests` + `K046CommandOutput` + `Gemini4CarbonModernizationTests` + Handler Parity): `306 / 306` Passed (`exit_code == 0`)
+  - Wave 2 Actor & v3.1 Modernization Suite (`RuntimeV31ModernizationTests` + `ActorEngineTests` + `SubagentRolePresetTests` + `SharedContextBlackboardTests` + `WorkerAgentTaskTests` + `WorkerCancellationTests` + `K073ProviderFactoryTests`): `218 / 218` Passed (`exit_code == 0`)
+  - Rework #1 + Final `P3` Closure (`[P1]` `CanonicalizeToolName` exact PascalCase DI tool mapping without `LsTool`/`LspTool` substring collision; `[P2]` ephemeral 429 fallback resolving `GetDefaultModel(fallbackProviderId, preferLarge: true)` + `[PRIOR ACTOR CONTEXT]` without singleton fallback or `SessionProvider` overwrite; `[P2]` `!isLegacyNonThinkingModel` guard on `ClaudeService`; `[P3]` `!emittedAnyStreamEvent` mid-stream retry guard and `!resumeExitFailed` guard preventing `_agyConversationId` re-assignment on `GeminiCliProvider`): verified with expanded `RuntimeV31ModernizationTests` (`0 Warnings, 0 Errors`, `exit_code == 0`)
+- Ralph Loop Verification Gate Verdicts:
+  - `validate_spec_lock.py`: `PASS` (`exit_code == 0`)
+  - First Reviewer: `PASS`
+  - Tech Expert: `ARCHITECTURALLY ACCEPTABLE`
+  - Full Solution Test Verification: `1,265 / 1,265` Passed (`0 Errors, 0 Warnings`, `0 Failed`)
+  - `git diff --check`: `PASS` (`exit_code == 0`)

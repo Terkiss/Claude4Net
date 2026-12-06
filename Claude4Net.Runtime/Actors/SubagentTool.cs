@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -18,11 +21,13 @@ namespace Claude4Net.Runtime.Actors
         public string? actor_id { get; set; }
         public string? message { get; set; }
         public string? tool_name { get; set; }
+        public string? channel { get; set; }
+        public long? since_seq { get; set; }
     }
 
     /// <summary>
-    /// In-Process 다중 서브에이전트를 동적으로 스폰하고 작업을 위임하거나 메시지를 전송하는 에이전트 도구입니다.
-    /// 동적 프로바이더 라우팅(Alibaba Standard vs Gemini Ultra) 및 429 쿼터 소진 시 상호 자동 폴백을 지원합니다.
+    /// In-Process 다중 서브에이전트를 동적으로 스폰하고 멀티턴 도구 루프를 위임하거나
+    /// #seq 전술 무전망(Tactical Radio)을 조율하는 에이전트 도구입니다.
     /// </summary>
     public class SubagentTool : ITool
     {
@@ -36,8 +41,8 @@ namespace Claude4Net.Runtime.Actors
         }
 
         public string Name => "subagents";
-        public string Description => "In-Process 다중 서브에이전트 액터를 스폰(spawn), 작업 실행(dispatch), 메시지 전송(message), 도구 권한 검증(validate_tool), 목록 조회(list), 종료(kill)합니다.";
-        public System.Collections.Generic.List<string>? Aliases => new() { "actor", "subagent" };
+        public string Description => "In-Process 다중 서브에이전트 액터를 스폰(spawn), 작업 실행(dispatch), 메시지 전송(message), 전술 무전(radio_post/radio_read), 도구 권한 검증(validate_tool), 목록 조회(list), 종료(kill)합니다.";
+        public List<string>? Aliases => new() { "actor", "subagent" };
         public bool IsConcurrencySafe => true;
 
         public object? InputSchema => new
@@ -48,17 +53,19 @@ namespace Claude4Net.Runtime.Actors
                 action = new
                 {
                     type = "string",
-                    @enum = new[] { "spawn", "dispatch", "message", "validate_tool", "list", "kill" },
-                    description = "수행할 동작: spawn (서브에이전트 생성), dispatch (작업 위임), message (메시지 전송), validate_tool (도구 권한 검증), list (목록), kill (종료)"
+                    @enum = new[] { "spawn", "dispatch", "message", "radio_post", "radio_read", "validate_tool", "list", "kill" },
+                    description = "수행할 동작: spawn (생성), dispatch (멀티턴 작업/Rework 위임), message (직통 메시지), radio_post (#seq 무전 발신), radio_read (#seq 무전 수신), validate_tool (권한 검증), list (목록), kill (종료)"
                 },
-                name = new { type = "string", description = "서브에이전트 이름" },
-                role = new { type = "string", description = "서브에이전트 역할 (Terukirdo-Plan, AGY-Worker, First-Reviewer, Tech-Expert, Universal-Final-Controller, Final-Approach-Control 등)" },
-                provider = new { type = "string", description = "사용할 LLM 프로바이더 (alibaba, gemini, claude, ollama 등, 미지정 시 역할별 최적 자동 라우팅)" },
-                model = new { type = "string", description = "사용할 모델 명칭 (미지정 시 프로바이더 기본값)" },
+                name = new { type = "string", description = "서브에이전트 이름 또는 무전 발신자 이름" },
+                role = new { type = "string", description = "서브에이전트 역할 (Legion-Commander, Ralph-Orchestrator, Terukirdo-Plan, AGY-Worker, Legion-Worker, First-Reviewer, Tech-Expert, Universal-Final-Controller, Final-Approach-Control)" },
+                provider = new { type = "string", description = "사용할 LLM 프로바이더 (inherit, gemini, alibaba, claude, ollama 등)" },
+                model = new { type = "string", description = "사용할 모델 명칭 (inherit 지정 시 활성 세션 모델 동적 상속)" },
                 prompt = new { type = "string", description = "위임할 작업 프롬프트" },
                 actor_id = new { type = "string", description = "대상 서브에이전트 ID" },
-                message = new { type = "string", description = "전송할 메시지 본문" },
-                tool_name = new { type = "string", description = "권한 검증 대상 도구 이름" }
+                message = new { type = "string", description = "전송할 메시지 또는 무전 본문" },
+                tool_name = new { type = "string", description = "권한 검증 대상 도구 이름" },
+                channel = new { type = "string", description = "전술 무전 채널 (기본값: general)" },
+                since_seq = new { type = "integer", description = "이 #seq 이후의 신규 무전 메시지만 조회 (기본값: 0)" }
             },
             required = new[] { "action" }
         };
@@ -72,7 +79,7 @@ namespace Claude4Net.Runtime.Actors
 
                 var engine = SubagentActorEngine.Instance;
 
-                switch (input.action.ToLowerInvariant())
+                switch ((input.action ?? "list").ToLowerInvariant())
                 {
                     case "spawn":
                         var desc = new SubagentActorDescriptor
@@ -93,6 +100,7 @@ namespace Claude4Net.Runtime.Actors
                             provider = spawned.Descriptor.Provider,
                             model = spawned.Descriptor.Model,
                             isReadOnly = spawned.Descriptor.IsReadOnly,
+                            slashOnly = spawned.Descriptor.SlashOnly,
                             maxTurns = spawned.Descriptor.MaxTurns,
                             allowedTools = spawned.Descriptor.AllowedTools
                         };
@@ -139,6 +147,35 @@ namespace Claude4Net.Runtime.Actors
                         bool sent = await engine.SendMessageAsync("Orchestrator", input.actor_id, input.message ?? "", ct);
                         return new { status = sent ? "success" : "error", sent = sent };
 
+                    case "radio_post":
+                        string senderId = !string.IsNullOrWhiteSpace(input.actor_id)
+                            ? input.actor_id
+                            : (!string.IsNullOrWhiteSpace(input.name) ? input.name : "Orchestrator");
+                        string radioContent = input.message ?? input.prompt ?? string.Empty;
+                        if (string.IsNullOrWhiteSpace(radioContent))
+                            return new { status = "error", message = "message (or prompt) is required for radio_post." };
+
+                        var posted = SharedContextBlackboard.Instance.PostRadio(senderId, radioContent, input.channel ?? "general");
+                        return new
+                        {
+                            status = "success",
+                            seq = posted.Seq,
+                            channel = posted.Channel,
+                            senderId = posted.SenderId,
+                            message = posted
+                        };
+
+                    case "radio_read":
+                        var radioMessages = SharedContextBlackboard.Instance.ReadRadioSince(input.since_seq ?? 0, input.channel);
+                        long latestSeq = radioMessages.Count > 0 ? radioMessages[^1].Seq : (input.since_seq ?? 0);
+                        return new
+                        {
+                            status = "success",
+                            count = radioMessages.Count,
+                            latestSeq = latestSeq,
+                            messages = radioMessages
+                        };
+
                     case "kill":
                         if (string.IsNullOrEmpty(input.actor_id)) return new { status = "error", message = "actor_id is required for kill." };
                         bool killed = engine.Kill(input.actor_id);
@@ -170,14 +207,23 @@ namespace Claude4Net.Runtime.Actors
                 var providerRegistry = _serviceProvider.GetService(typeof(ProviderRegistry)) as ProviderRegistry;
                 if (providerRegistry != null)
                 {
-                    // 역할 기반 기본 프로바이더 자동 라우팅 (AGY-Worker는 alibaba 스탠다드, 기획/리뷰어 등은 gemini 울트라)
                     string primaryProviderId = !string.IsNullOrWhiteSpace(actor.Descriptor.Provider)
                         ? actor.Descriptor.Provider
-                        : (actor.Role.Contains("Worker", StringComparison.OrdinalIgnoreCase) ? "alibaba" : "gemini");
+                        : AppState.ActiveProvider;
+
+                    if (string.Equals(primaryProviderId, "inherit", StringComparison.OrdinalIgnoreCase))
+                    {
+                        primaryProviderId = AppState.ActiveProvider;
+                    }
 
                     string? modelName = !string.IsNullOrWhiteSpace(actor.Descriptor.Model)
                         ? actor.Descriptor.Model
                         : AppState.ActiveModel;
+
+                    if (string.Equals(modelName, "inherit", StringComparison.OrdinalIgnoreCase))
+                    {
+                        modelName = AppState.ActiveModel;
+                    }
 
                     try
                     {
@@ -185,8 +231,10 @@ namespace Claude4Net.Runtime.Actors
                     }
                     catch (Exception ex) when (IsQuotaOrRateLimitError(ex))
                     {
-                        // 429 쿼터 소진 시 상호 자동 폴백 (Mutual Auto-Fallback)
+                        // 429 쿼터 소진 시 상호 자동 폴백 (Mutual Auto-Fallback — Ephemeral Isolated Session)
                         string fallbackProviderId = SubagentRolePresets.GetFallbackProvider(primaryProviderId);
+                        string? fallbackModel = providerRegistry.GetDefaultModel(fallbackProviderId, preferLarge: true)
+                            ?? providerRegistry.GetDefaultModel(fallbackProviderId, preferLarge: false);
 
                         await AgentRunObserverHub.Instance.PublishAsync(new WorkerAgentEvent
                         {
@@ -198,7 +246,14 @@ namespace Claude4Net.Runtime.Actors
 
                         try
                         {
-                            return await ExecuteStreamWithProviderAsync(providerRegistry, actor, fallbackProviderId, null, prompt, ct);
+                            return await ExecuteStreamWithProviderAsync(
+                                providerRegistry,
+                                actor,
+                                fallbackProviderId,
+                                fallbackModel,
+                                prompt,
+                                ct,
+                                isFallbackAttempt: true);
                         }
                         catch (Exception fallbackEx)
                         {
@@ -240,44 +295,190 @@ namespace Claude4Net.Runtime.Actors
             string providerId,
             string? modelName,
             string prompt,
-            CancellationToken ct)
+            CancellationToken ct,
+            bool isFallbackAttempt = false)
         {
-            var childProvider = providerRegistry.CreateProvider(providerId, _serviceProvider!);
-            if (childProvider == null)
-            {
-                throw new InvalidOperationException($"Provider '{providerId}' could not be created.");
-            }
+            var baseTools = (_serviceProvider?.GetService(typeof(IToolRegistry)) as IToolRegistry) ??
+                            (_serviceProvider?.GetService(typeof(ToolOrchestrator)) as IToolRegistry) ??
+                            EmptyToolRegistry.Instance;
+            var scopedTools = new RoleScopedToolRegistry(baseTools, actor.Role);
 
-            // Configure isolated child session
-            if (!string.IsNullOrWhiteSpace(actor.Descriptor.SystemPrompt))
-            {
-                childProvider.AddMessage(new { role = "system", content = actor.Descriptor.SystemPrompt });
-            }
-            childProvider.AddMessage(new { role = "user", content = prompt });
+            ILLMProvider? childProvider;
+            bool isFirstSessionTurn;
+            string? priorActorContextBlock = null;
 
-            var sw = System.Diagnostics.Stopwatch.StartNew();
-            var responseBuilder = new System.Text.StringBuilder();
-            int toolCalls = 0;
-
-            await foreach (var evt in childProvider.StreamQueryAsync(prompt, model: modelName, ct: ct))
+            if (isFallbackAttempt)
             {
-                if (evt.Type == LLMStreamEventType.TextDelta && !string.IsNullOrEmpty(evt.Delta))
+                // Ephemeral isolated provider: never read or overwrite actor.SessionProvider / actor.SessionProviderId
+                childProvider = providerRegistry.CreateIsolatedProvider(providerId, _serviceProvider!, scopedTools);
+                if (childProvider == null)
                 {
-                    responseBuilder.Append(evt.Delta);
+                    throw new InvalidOperationException($"Isolated fallback provider '{providerId}' could not be created.");
                 }
-                else if (evt.Type == LLMStreamEventType.ToolCallStart && evt.ToolCall != null)
-                {
-                    toolCalls++;
-                    // Enforce role-based tool permission boundaries
-                    actor.ValidateToolExecution(evt.ToolCall.Name);
 
-                    var orchestrator = _serviceProvider?.GetService(typeof(ToolOrchestrator)) as ToolOrchestrator;
-                    if (orchestrator != null)
+                var existingHistory = actor.SessionProvider?.GetHistory();
+                if (existingHistory != null && existingHistory.Count > 0)
+                {
+                    priorActorContextBlock = $"[PRIOR ACTOR CONTEXT]\n{JsonSerializer.Serialize(existingHistory)}";
+                }
+                isFirstSessionTurn = true;
+            }
+            else if (actor.SessionProvider != null &&
+                     string.Equals(actor.SessionProviderId, providerId, StringComparison.OrdinalIgnoreCase))
+            {
+                childProvider = actor.SessionProvider;
+                isFirstSessionTurn = false;
+            }
+            else
+            {
+                childProvider = providerRegistry.CreateIsolatedProvider(providerId, _serviceProvider!, scopedTools);
+                if (childProvider == null)
+                {
+                    throw new InvalidOperationException($"Isolated provider '{providerId}' could not be created.");
+                }
+
+                actor.SessionProvider = childProvider;
+                actor.SessionProviderId = providerId;
+                isFirstSessionTurn = true;
+            }
+
+            var turnPromptBuilder = new StringBuilder();
+            if (isFirstSessionTurn && !string.IsNullOrWhiteSpace(actor.Descriptor.SystemPrompt))
+            {
+                turnPromptBuilder.AppendLine("[ROLE SYSTEM DIRECTIVE]");
+                turnPromptBuilder.AppendLine(actor.Descriptor.SystemPrompt);
+                turnPromptBuilder.AppendLine();
+            }
+            if (!string.IsNullOrEmpty(priorActorContextBlock))
+            {
+                turnPromptBuilder.AppendLine(priorActorContextBlock);
+                turnPromptBuilder.AppendLine();
+            }
+            turnPromptBuilder.Append(prompt);
+            string turnPrompt = turnPromptBuilder.ToString();
+
+            var orchestrator = _serviceProvider?.GetService(typeof(ToolOrchestrator)) as ToolOrchestrator;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var responseBuilder = new StringBuilder();
+            int totalToolCalls = 0;
+            int executedTurns = 0;
+            int maxTurns = Math.Max(1, actor.Descriptor.MaxTurns);
+
+            for (int turn = 0; turn < maxTurns; turn++)
+            {
+                var turnToolCalls = new List<ToolUseRequest>();
+                var seenToolIds = new HashSet<string>(StringComparer.Ordinal);
+                var turnTextBuilder = new StringBuilder();
+
+                await foreach (var evt in childProvider.StreamQueryAsync(turnPrompt, model: modelName, ct: ct))
+                {
+                    if (evt.Type == LLMStreamEventType.ThinkingDelta && !string.IsNullOrEmpty(evt.Delta))
                     {
-                        var toolRes = await orchestrator.ExecuteToolAsync(evt.ToolCall, AppState.CurrentCwd ?? "", null, ct);
-                        childProvider.AddMessage(new { role = "tool", tool_use_id = evt.ToolCall.Id, content = toolRes.Content });
+                        await AgentRunObserverHub.Instance.PublishAsync(new WorkerAgentEvent
+                        {
+                            WorkerId = actor.Id,
+                            Role = actor.Role,
+                            Type = WorkerEventType.ThinkingDelta,
+                            Payload = evt.Delta
+                        }, ct);
+                    }
+                    else if (evt.Type == LLMStreamEventType.TextDelta && !string.IsNullOrEmpty(evt.Delta))
+                    {
+                        turnTextBuilder.Append(evt.Delta);
+                        await AgentRunObserverHub.Instance.PublishAsync(new WorkerAgentEvent
+                        {
+                            WorkerId = actor.Id,
+                            Role = actor.Role,
+                            Type = WorkerEventType.TokenDelta,
+                            Payload = evt.Delta
+                        }, ct);
+                    }
+                    else if (evt.Type == LLMStreamEventType.ToolCallStart && evt.ToolCall != null)
+                    {
+                        if (seenToolIds.Add(evt.ToolCall.Id))
+                        {
+                            turnToolCalls.Add(evt.ToolCall);
+                        }
+                    }
+                    else if (evt.Type == LLMStreamEventType.Completed && evt.FinalResponse?.ToolCalls != null)
+                    {
+                        foreach (var tc in evt.FinalResponse.ToolCalls)
+                        {
+                            if (seenToolIds.Add(tc.Id))
+                            {
+                                turnToolCalls.Add(tc);
+                            }
+                        }
                     }
                 }
+
+                executedTurns++;
+                if (turnTextBuilder.Length > 0)
+                {
+                    if (responseBuilder.Length > 0) responseBuilder.AppendLine();
+                    responseBuilder.Append(turnTextBuilder);
+                }
+
+                if (turnToolCalls.Count == 0)
+                {
+                    break;
+                }
+
+                // Validate all tool calls before execution (throws InvalidOperationException on Read-Only violation)
+                foreach (var tc in turnToolCalls)
+                {
+                    actor.ValidateToolExecution(tc.Name);
+                }
+
+                totalToolCalls += turnToolCalls.Count;
+
+                if (orchestrator == null)
+                {
+                    break;
+                }
+
+                string workspaceDir = actor.Descriptor.WorkspaceRoot ?? AppState.CurrentCwd ?? string.Empty;
+                var turnToolResults = new List<object>(turnToolCalls.Count);
+
+                foreach (var tc in turnToolCalls)
+                {
+                    await AgentRunObserverHub.Instance.PublishAsync(new WorkerAgentEvent
+                    {
+                        WorkerId = actor.Id,
+                        Role = actor.Role,
+                        Type = WorkerEventType.ToolCallStarted,
+                        Payload = tc.Name,
+                        Data = tc.Input
+                    }, ct);
+
+                    var toolRes = await orchestrator.ExecuteToolAsync(tc, workspaceDir, null, ct);
+                    string serializedContent = toolRes.Content switch
+                    {
+                        null => "Success",
+                        string s => s,
+                        _ => JsonSerializer.Serialize(toolRes.Content)
+                    };
+
+                    turnToolResults.Add(new
+                    {
+                        type = "tool_result",
+                        tool_use_id = tc.Id,
+                        content = serializedContent,
+                        is_error = toolRes.IsError
+                    });
+
+                    await AgentRunObserverHub.Instance.PublishAsync(new WorkerAgentEvent
+                    {
+                        WorkerId = actor.Id,
+                        Role = actor.Role,
+                        Type = WorkerEventType.ToolCallCompleted,
+                        Payload = tc.Name,
+                        Data = toolRes.Content
+                    }, ct);
+                }
+
+                childProvider.AddMessage(new { role = "user", content = turnToolResults });
+                turnPrompt = string.Empty;
             }
 
             sw.Stop();
@@ -290,8 +491,8 @@ namespace Claude4Net.Runtime.Actors
                 SubagentId = actor.Id,
                 IsSuccess = true,
                 Output = outputText,
-                ExecutedTurns = 1,
-                ToolCallCount = toolCalls,
+                ExecutedTurns = executedTurns,
+                ToolCallCount = totalToolCalls,
                 Duration = sw.Elapsed
             };
         }

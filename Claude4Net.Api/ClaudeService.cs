@@ -11,7 +11,8 @@ namespace Claude4Net.Api
 {
     /// <summary>
     /// LLM provider implementation that communicates with the Anthropic Claude API.
-    /// Supports streaming responses, tool use, and maintains conversation history.
+    /// Supports streaming responses, Extended Thinking (thinking_delta &amp; signature_delta),
+    /// tool use, and conversation history preservation.
     /// </summary>
     public class ClaudeService : ILLMProvider
     {
@@ -41,7 +42,7 @@ namespace Claude4Net.Api
         public ITokenCounter TokenCounter { get; } = new DefaultTokenCounter();
 
         /// <summary>
-        /// Gets the maximum context window size for this provider (200k tokens for Claude 3).
+        /// Gets the maximum context window size for this provider (200k tokens for Claude).
         /// </summary>
         public int ContextLimit => 200000;
 
@@ -69,15 +70,20 @@ namespace Claude4Net.Api
 
         /// <summary>
         /// Executes a user query and streams the response asynchronously.
-        /// Handles tool call detection, JSON input accumulation, and conversation history updates.
+        /// Handles Extended Thinking budgets, thinking/signature blocks, tool call detection,
+        /// JSON input accumulation, and conversation history updates.
         /// </summary>
         /// <param name="prompt">The user input prompt to send to Claude.</param>
         /// <param name="model">Optional model name override. Defaults to the active model from AppState.</param>
         /// <param name="ct">Cancellation token to abort the streaming operation.</param>
-        /// <returns>An asynchronous stream of LLM stream events including text deltas and tool calls.</returns>
+        /// <returns>An asynchronous stream of LLM stream events including thinking deltas, text deltas, and tool calls.</returns>
         public async IAsyncEnumerable<LLMStreamEvent> StreamQueryAsync(string prompt, string? model = null, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
         {
-            _messageHistory.Add(new { role = "user", content = prompt });
+            if (!string.IsNullOrEmpty(prompt) || _messageHistory.Count == 0)
+            {
+                _messageHistory.Add(new { role = "user", content = prompt });
+            }
+
             string actualModel = model ?? AppState.ActiveModel;
 
             // Extract tool definitions from the registry and convert to Anthropic format
@@ -150,18 +156,69 @@ namespace Claude4Net.Api
                 }
             }
 
-            var payload = new
+            string? explicitEffort = EffortScope.ResolveExplicitEffort();
+            bool isLegacyNonThinkingModel =
+                actualModel.Contains("claude-3-5", StringComparison.OrdinalIgnoreCase) ||
+                actualModel.Contains("claude-3.5", StringComparison.OrdinalIgnoreCase) ||
+                actualModel.Equals("claude-3-opus-20240229", StringComparison.OrdinalIgnoreCase) ||
+                actualModel.Contains("claude-3-haiku", StringComparison.OrdinalIgnoreCase) ||
+                actualModel.Contains("claude-3-sonnet-20240229", StringComparison.OrdinalIgnoreCase);
+
+            bool modelSupportsThinking =
+                actualModel.Contains("-5-5", StringComparison.OrdinalIgnoreCase) ||
+                actualModel.Contains("-5.5", StringComparison.OrdinalIgnoreCase) ||
+                actualModel.Contains("3-7", StringComparison.OrdinalIgnoreCase) ||
+                actualModel.Contains("3.7", StringComparison.OrdinalIgnoreCase) ||
+                actualModel.Contains("opus-4", StringComparison.OrdinalIgnoreCase) ||
+                actualModel.Contains("sonnet-4", StringComparison.OrdinalIgnoreCase) ||
+                actualModel.Contains("think", StringComparison.OrdinalIgnoreCase);
+
+            bool enableThinking = !isLegacyNonThinkingModel && (!string.IsNullOrEmpty(explicitEffort) || modelSupportsThinking);
+
+            object payload;
+            if (enableThinking)
             {
-                model = actualModel,
-                max_tokens = 4096,
-                system = systemPromptObj,
-                messages = clonedMessages,
-                tools = anthropicTools.Any() ? anthropicTools : null,
-                stream = true
-            };
+                string effectiveEffort = EffortScope.ResolveEffectiveEffort(actualModel, "high");
+                int budgetTokens = effectiveEffort switch
+                {
+                    "low" => 2048,
+                    "medium" => 8192,
+                    "high" => 16000,
+                    "xhigh" => 24000,
+                    "max" => 32000,
+                    _ => 16000
+                };
+                int maxTokens = budgetTokens + 8192;
+
+                payload = new
+                {
+                    model = actualModel,
+                    max_tokens = maxTokens,
+                    thinking = new { type = "enabled", budget_tokens = budgetTokens },
+                    system = systemPromptObj,
+                    messages = clonedMessages,
+                    tools = anthropicTools.Any() ? anthropicTools : null,
+                    stream = true
+                };
+            }
+            else
+            {
+                payload = new
+                {
+                    model = actualModel,
+                    max_tokens = 8192,
+                    system = systemPromptObj,
+                    messages = clonedMessages,
+                    tools = anthropicTools.Any() ? anthropicTools : null,
+                    stream = true
+                };
+            }
+
             var finalResult = new LLMResponse();
             var toolCallsMap = new Dictionary<string, ToolUseRequest>();
             var toolInputsMap = new Dictionary<string, StringBuilder>();
+            var blockIndexToToolId = new Dictionary<int, string>();
+            var thinkingBlocksByIndex = new SortedDictionary<int, (StringBuilder Thinking, StringBuilder Signature)>();
 
             // Process Anthropic streaming events
             await foreach (var evt in _client.CreateMessageStreamAsync(payload, ct))
@@ -184,20 +241,84 @@ namespace Claude4Net.Api
                 }
                 else if (evt.Type == "content_block_start")
                 {
+                    int blockIndex = evt.Data.TryGetProperty("index", out var idxProp) ? idxProp.GetInt32() : 0;
                     var block = evt.Data.GetProperty("content_block");
-                    if (block.GetProperty("type").GetString() == "tool_use")
+                    string? blockType = block.GetProperty("type").GetString();
+
+                    if (blockType == "thinking")
                     {
-                        var toolCall = new ToolUseRequest { Id = block.GetProperty("id").GetString()!, Name = block.GetProperty("name").GetString()! };
+                        var thBuilder = new StringBuilder();
+                        var sigBuilder = new StringBuilder();
+                        if (block.TryGetProperty("thinking", out var initTh) && initTh.ValueKind == JsonValueKind.String)
+                        {
+                            string initThStr = initTh.GetString() ?? string.Empty;
+                            if (initThStr.Length > 0)
+                            {
+                                thBuilder.Append(initThStr);
+                                yield return new LLMStreamEvent { Type = LLMStreamEventType.ThinkingDelta, Delta = initThStr };
+                            }
+                        }
+                        if (block.TryGetProperty("signature", out var initSig) && initSig.ValueKind == JsonValueKind.String)
+                        {
+                            sigBuilder.Append(initSig.GetString());
+                        }
+                        thinkingBlocksByIndex[blockIndex] = (thBuilder, sigBuilder);
+                    }
+                    else if (blockType == "tool_use")
+                    {
+                        object? initialInput = null;
+                        if (block.TryGetProperty("input", out var inputProp) && inputProp.ValueKind == JsonValueKind.Object)
+                        {
+                            initialInput = inputProp.Clone();
+                        }
+                        var toolCall = new ToolUseRequest
+                        {
+                            Id = block.GetProperty("id").GetString()!,
+                            Name = block.GetProperty("name").GetString()!,
+                            Input = initialInput
+                        };
                         toolCallsMap[toolCall.Id] = toolCall;
                         toolInputsMap[toolCall.Id] = new StringBuilder();
+                        blockIndexToToolId[blockIndex] = toolCall.Id;
                         yield return new LLMStreamEvent { Type = LLMStreamEventType.ToolCallStart, ToolCall = toolCall };
                     }
                 }
                 else if (evt.Type == "content_block_delta")
                 {
+                    int blockIndex = evt.Data.TryGetProperty("index", out var idxProp) ? idxProp.GetInt32() : 0;
                     var delta = evt.Data.GetProperty("delta");
                     string type = delta.GetProperty("type").GetString()!;
-                    if (type == "text_delta")
+
+                    if (type == "thinking_delta")
+                    {
+                        if (delta.TryGetProperty("thinking", out var thProp) && thProp.ValueKind == JsonValueKind.String)
+                        {
+                            string thText = thProp.GetString() ?? string.Empty;
+                            if (!thinkingBlocksByIndex.TryGetValue(blockIndex, out var entry))
+                            {
+                                entry = (new StringBuilder(), new StringBuilder());
+                                thinkingBlocksByIndex[blockIndex] = entry;
+                            }
+                            entry.Thinking.Append(thText);
+                            if (thText.Length > 0)
+                            {
+                                yield return new LLMStreamEvent { Type = LLMStreamEventType.ThinkingDelta, Delta = thText };
+                            }
+                        }
+                    }
+                    else if (type == "signature_delta")
+                    {
+                        if (delta.TryGetProperty("signature", out var sigProp) && sigProp.ValueKind == JsonValueKind.String)
+                        {
+                            if (!thinkingBlocksByIndex.TryGetValue(blockIndex, out var entry))
+                            {
+                                entry = (new StringBuilder(), new StringBuilder());
+                                thinkingBlocksByIndex[blockIndex] = entry;
+                            }
+                            entry.Signature.Append(sigProp.GetString());
+                        }
+                    }
+                    else if (type == "text_delta")
                     {
                         string text = delta.GetProperty("text").GetString()!;
                         finalResult.Text += text;
@@ -205,15 +326,34 @@ namespace Claude4Net.Api
                     }
                     else if (type == "input_json_delta")
                     {
-                        int index = evt.Data.GetProperty("index").GetInt32();
-                        var toolId = toolCallsMap.Keys.ElementAtOrDefault(index);
-                        if (toolId != null) toolInputsMap[toolId].Append(delta.GetProperty("partial_json").GetString());
+                        if (!blockIndexToToolId.TryGetValue(blockIndex, out var toolId))
+                        {
+                            toolId = toolCallsMap.Keys.ElementAtOrDefault(blockIndex);
+                        }
+                        if (toolId != null && delta.TryGetProperty("partial_json", out var partialProp))
+                        {
+                            toolInputsMap[toolId].Append(partialProp.GetString());
+                        }
                     }
                 }
                 else if (evt.Type == "message_stop")
                 {
-                    // Build the final result and update the conversation history on message completion
+                    // Build the final result and update conversation history with thinking blocks prepended
                     var assistantContent = new List<object>();
+
+                    foreach (var thinkingEntry in thinkingBlocksByIndex.Values)
+                    {
+                        if (thinkingEntry.Thinking.Length > 0 || thinkingEntry.Signature.Length > 0)
+                        {
+                            assistantContent.Add(new
+                            {
+                                type = "thinking",
+                                thinking = thinkingEntry.Thinking.ToString(),
+                                signature = thinkingEntry.Signature.ToString()
+                            });
+                        }
+                    }
+
                     if (!string.IsNullOrEmpty(finalResult.Text))
                     {
                         assistantContent.Add(new { type = "text", text = finalResult.Text });
@@ -221,7 +361,16 @@ namespace Claude4Net.Api
 
                     foreach (var kvp in toolCallsMap)
                     {
-                        kvp.Value.Input = JsonSerializer.Deserialize<JsonElement>(toolInputsMap[kvp.Key].ToString());
+                        string rawInputJson = toolInputsMap[kvp.Key].ToString();
+                        if (!string.IsNullOrWhiteSpace(rawInputJson))
+                        {
+                            kvp.Value.Input = JsonSerializer.Deserialize<JsonElement>(rawInputJson);
+                        }
+                        else if (kvp.Value.Input is not JsonElement)
+                        {
+                            kvp.Value.Input = JsonSerializer.Deserialize<JsonElement>("{}");
+                        }
+
                         finalResult.ToolCalls.Add(kvp.Value);
                         assistantContent.Add(new
                         {

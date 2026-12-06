@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Claude4Net.SDK;
 using Claude4Net.SDK.Actors;
 
 namespace Claude4Net.Runtime.Actors
@@ -24,6 +25,8 @@ namespace Claude4Net.Runtime.Actors
 
         public SubagentActor Spawn(SubagentActorDescriptor descriptor)
         {
+            if (descriptor == null) throw new ArgumentNullException(nameof(descriptor));
+
             if (string.IsNullOrWhiteSpace(descriptor.Id))
             {
                 descriptor.Id = Guid.NewGuid().ToString("N")[..8];
@@ -34,6 +37,7 @@ namespace Claude4Net.Runtime.Actors
             {
                 descriptor.Role = preset.Role;
                 descriptor.IsReadOnly = preset.IsReadOnly;
+                descriptor.SlashOnly = preset.SlashOnly;
                 descriptor.MaxTurns = preset.MaxTurns;
                 if (descriptor.AllowedTools == null || descriptor.AllowedTools.Count == 0)
                 {
@@ -51,6 +55,23 @@ namespace Claude4Net.Runtime.Actors
                 {
                     descriptor.SystemPrompt = preset.SystemPrompt;
                 }
+            }
+
+            // Enforce Slash-Only Lock (e.g., Legion-Commander requires /agent-legion or /legion)
+            if (descriptor.SlashOnly && !LegionExecutionScope.IsAuthorized)
+            {
+                throw new InvalidOperationException(
+                    $"Security policy violation: Role '{descriptor.Role}' requires an explicit /agent-legion or /legion slash command.");
+            }
+
+            // Dynamic inherit resolution from parent AppState
+            if (string.Equals(descriptor.Provider, "inherit", StringComparison.OrdinalIgnoreCase))
+            {
+                descriptor.Provider = AppState.ActiveProvider;
+            }
+            if (string.Equals(descriptor.Model, "inherit", StringComparison.OrdinalIgnoreCase))
+            {
+                descriptor.Model = AppState.ActiveModel;
             }
 
             var actor = new SubagentActor(descriptor);
@@ -94,6 +115,16 @@ namespace Claude4Net.Runtime.Actors
                     SubagentId = actorId,
                     IsSuccess = false,
                     ErrorMessage = $"Actor with ID '{actorId}' not found."
+                };
+            }
+
+            if (actor.State == SubagentState.Cancelled)
+            {
+                return new SubagentTaskResult
+                {
+                    SubagentId = actorId,
+                    IsSuccess = false,
+                    ErrorMessage = $"Actor '{actorId}' has been cancelled."
                 };
             }
 

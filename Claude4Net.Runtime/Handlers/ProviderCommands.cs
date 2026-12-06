@@ -368,6 +368,43 @@ namespace Claude4Net.Runtime.Handlers
             return $"[green]Model changed to:[/] [bold]{Markup.Escape(newModel)}[/] (Provider switched to: [bold]{Markup.Escape(detectedProvider)}[/])";
         }
 
+        public static Task<string> HandleEffort(string args, IServiceProvider sp)
+        {
+            string trimmed = (args ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(trimmed))
+            {
+                string activeDisplay = AppState.ActiveEffort ?? "auto (model default)";
+                string effective = EffortScope.ResolveEffectiveEffort(AppState.ActiveModel);
+                return Task.FromResult(
+                    $"[bold cyan]Reasoning Effort Status:[/]\n" +
+                    $"  Active Effort: [bold]{Markup.Escape(activeDisplay)}[/]\n" +
+                    $"  Effective Effort ({Markup.Escape(AppState.ActiveModel)}): [bold green]{Markup.Escape(effective)}[/]");
+            }
+
+            if (trimmed.Equals("auto", StringComparison.OrdinalIgnoreCase) ||
+                trimmed.Equals("clear", StringComparison.OrdinalIgnoreCase) ||
+                trimmed.Equals("reset", StringComparison.OrdinalIgnoreCase) ||
+                trimmed.Equals("default", StringComparison.OrdinalIgnoreCase))
+            {
+                AppState.ActiveEffort = null;
+                Environment.SetEnvironmentVariable("CLAUDE4NET_EFFORT_LEVEL", null);
+                string effective = EffortScope.ResolveEffectiveEffort(AppState.ActiveModel);
+                return Task.FromResult(
+                    $"[green]Reasoning effort reset to:[/] [bold]auto (model default)[/] (Effective for {Markup.Escape(AppState.ActiveModel)}: [bold]{Markup.Escape(effective)}[/])");
+            }
+
+            if (EffortScope.IsValidEffort(trimmed, out string normalized))
+            {
+                AppState.ActiveEffort = normalized;
+                Environment.SetEnvironmentVariable("CLAUDE4NET_EFFORT_LEVEL", normalized);
+                return Task.FromResult(
+                    $"[green]Reasoning effort set to:[/] [bold]{Markup.Escape(normalized)}[/]");
+            }
+
+            return Task.FromResult(
+                $"[bold red]Error:[/] Invalid effort level '{Markup.Escape(trimmed)}'. Valid values: low, medium, high, xhigh, max, auto.");
+        }
+
         public static Task<string> HandleReset(string args, IServiceProvider sp)
         {
             return Task.FromResult("[yellow]Session reset command issued. Provider history will be cleared on next turn.[/]");

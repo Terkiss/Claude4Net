@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Claude4Net.SDK;
@@ -10,42 +12,41 @@ using Claude4Net.SDK;
 namespace Claude4Net.Api
 {
     /// <summary>
-    /// ?��? 'gemini' CLI ?�구�??�로?�스�??�행?�여 Google Gemini 모델??기능???�?�하???�로바이?�입?�다.
-    /// CLI 출력??캡처?�고 XML ?�식???�구 ?�출???�싱?�여 처리?�니??
+    /// LLM provider that executes the Antigravity CLI (<c>agy</c>) process in <c>stream-json</c> mode.
+    /// Supports stateless API passthrough, hybrid stateful <c>--conversation &lt;id&gt;</c> delta resumption
+    /// with transparent cold-bootstrap fallback, and <c>--effort</c> forwarding.
     /// </summary>
     public class GeminiCliProvider : ILLMProvider
     {
         private readonly List<object> _conversationHistory = new();
         private readonly IToolRegistry _toolRegistry;
+        private string? _agyConversationId;
+        private int _agySyncedHistoryCount;
 
-        /// <summary>
-        /// GeminiCliProvider?????�스?�스�?초기?�합?�다.
-        /// </summary>
-        /// <param name="toolRegistry">?�구 ?�보 ?��??�트�?/param>
         public GeminiCliProvider(IToolRegistry toolRegistry)
         {
             _toolRegistry = toolRegistry;
         }
 
-        /// <summary>
-        /// ?�로바이???�름?�니??
-        /// </summary>
         public virtual string Name => "gemini-cli";
 
-        /// <summary>
-        /// ?당 ?공?용 ?큰 카운?? 가?옵?다.
-        /// </summary>
         public ITokenCounter TokenCounter { get; } = new DefaultTokenCounter();
 
-        /// <summary>
-        /// Gets the maximum context window size dynamically resolved from the active model.
-        /// </summary>
         public int ContextLimit => GeminiProvider.ResolveGeminiContextLimit(AppState.ActiveModel);
 
         /// <summary>
-        /// ????스?리??메시지?추??니??
+        /// Gets the active Antigravity CLI native conversation ID bound to this stateful provider instance, if any.
         /// </summary>
-        /// <param name="message">메시지 객체</param>
+        public string? CurrentAgyConversationId => _agyConversationId;
+
+        internal void SetAgyConversationIdForTest(string? conversationId, int? syncedHistoryCount = null)
+        {
+            _agyConversationId = string.IsNullOrWhiteSpace(conversationId) ? null : conversationId.Trim();
+            _agySyncedHistoryCount = _agyConversationId == null
+                ? 0
+                : (syncedHistoryCount ?? _conversationHistory.Count);
+        }
+
         public void AddMessage(object message)
         {
             if (message != null)
@@ -54,109 +55,33 @@ namespace Claude4Net.Api
             }
         }
 
-        /// <summary>
-        /// ?�재 ?�???�스?�리�?반환?�니??
-        /// </summary>
-        /// <returns>메시지 목록</returns>
         public IReadOnlyList<object> GetHistory()
         {
             return _conversationHistory.AsReadOnly();
         }
 
-        /// <summary>
-        /// ?�???�스?�리�??�로??목록?�로 ?�체합?�다.
-        /// </summary>
-        /// <param name="history">?�체할 메시지 목록</param>
         public void SetHistory(IEnumerable<object> history)
         {
             _conversationHistory.Clear();
             if (history != null) _conversationHistory.AddRange(history);
+            _agyConversationId = null;
+            _agySyncedHistoryCount = 0;
         }
 
-        /// <summary>
-        /// gemini CLI??출?여 ?롬?트??송?고 출력???트리밍?니??
-        /// XML ?태???구 ?출???시간으?감??여 ?벤?로 발생?킵?다.
-        /// </summary>
-        /// <param name="prompt">?용???력 ?롬?트</param>
-        /// <param name="model">모델?/param>
-        /// <param name="ct">?업 취소 ?큰</param>
-        /// <returns>?트리밍 ?벤???거??/returns>
-        public async IAsyncEnumerable<LLMStreamEvent> StreamQueryAsync(string prompt, string? model = null, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
+        public void ClearHistory()
         {
-            if (!string.IsNullOrEmpty(prompt))
-            {
-                _conversationHistory.Add(new { role = "user", content = prompt });
-            }
+            _conversationHistory.Clear();
+            _agyConversationId = null;
+            _agySyncedHistoryCount = 0;
+        }
 
-            var tools = _toolRegistry?.GetTools();
-            bool isApiMode = (tools == null || tools.Count == 0);
-
-            string combinedPrompt;
-            string wsPath = !string.IsNullOrEmpty(AppState.CurrentCwd)
-                ? AppState.CurrentCwd
-                : (!string.IsNullOrEmpty(AppState.OriginalCwd) ? AppState.OriginalCwd : Environment.CurrentDirectory);
-
-            if (isApiMode)
-            {
-                // In API Mode: Pure LLM passthrough for external clients (Hermes, Cursor, Roo Code, etc.)
-                // The external client provides its own system prompt, workspace path, tools, and conversation history.
-                combinedPrompt = prompt;
-            }
-            else
-            {
-                // In CLI Mode: Claude4Net internal agent loop
-                var toolDefs = new StringBuilder();
-                toolDefs.AppendLine("[AVAILABLE TOOLS]");
-                foreach (var t in tools!)
-                {
-                    string schemaDoc = t.InputSchema != null ? System.Text.Json.JsonSerializer.Serialize(t.InputSchema, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }) : "{}";
-                    toolDefs.AppendLine($"- Name: {t.Name}");
-                    toolDefs.AppendLine($"  Description: {t.Description}");
-                    toolDefs.AppendLine($"  InputSchema: {schemaDoc}");
-                    toolDefs.AppendLine();
-                }
-                toolDefs.AppendLine(@"[TOOL USE RULES]
-You are connected to an external execution loop. DO NOT execute your internal tools or system commands directly.
-If you need to use a tool, you MUST respond EXACTLY in this XML format:
-<tool_call name=""ToolName"">
-{ ""argName"": ""argValue"" }
-</tool_call>
-You can only call one tool per <tool_call> tag. After outputting a tool call, wait for the result.");
-
-                var historyDump = new StringBuilder();
-                if (_conversationHistory.Count > 0)
-                {
-                    historyDump.AppendLine("[CONVERSATION HISTORY]");
-                    historyDump.AppendLine(System.Text.Json.JsonSerializer.Serialize(_conversationHistory, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
-                }
-
-                var systemPrompt = new SystemPromptBuilder().Build("gemini");
-
-                string workspaceRules = $@"
-[ACTIVE WORKSPACE DIRECTORY]
-Path: {wsPath}
-
-[CRITICAL WORKSPACE CONFINEMENT RULES]
-1. All project files, source code, folders, and resources MUST be created and edited strictly INSIDE the active workspace directory: {wsPath}
-2. NEVER create project directories or files in user home (C:\Users\...) or outside {wsPath}.
-3. Always use relative paths from the workspace root or absolute paths inside {wsPath}.";
-
-                combinedPrompt = $@"{systemPrompt}
-
-[CRITICAL INSTRUCTION]
-반드시 모든 사고(Thinking) 과정과 출력, 코드 분석 내용은 한국어(Korean)로 작성하고, 항상 1급 메이드 오케스트레이터 테르키르도로서 주인님을 보좌하십시오.
-{workspaceRules}
-
-{toolDefs}
-
-{historyDump}
-
-[CURRENT USER PROMPT]:
-{prompt}";
-            }
-
-            string agyPath = ResolveAgyExecutable();
-
+        public virtual ProcessStartInfo BuildProcessStartInfo(
+            string agyPath,
+            string wsPath,
+            string? model,
+            bool isApiMode,
+            string? resumeConversationId = null)
+        {
             var processStartInfo = new ProcessStartInfo
             {
                 FileName = agyPath,
@@ -185,22 +110,199 @@ Path: {wsPath}
                 processStartInfo.ArgumentList.Add("--model");
                 processStartInfo.ArgumentList.Add(resolvedModel);
             }
+
+            string? explicitEffort = EffortScope.ResolveExplicitEffort();
+            if (!string.IsNullOrEmpty(explicitEffort))
+            {
+                processStartInfo.ArgumentList.Add("--effort");
+                processStartInfo.ArgumentList.Add(explicitEffort);
+            }
+
+            if (!isApiMode && !string.IsNullOrWhiteSpace(resumeConversationId))
+            {
+                processStartInfo.ArgumentList.Add("--conversation");
+                processStartInfo.ArgumentList.Add(resumeConversationId.Trim());
+            }
+
             if (!isApiMode && !string.IsNullOrEmpty(AppState.CurrentCwd))
             {
                 processStartInfo.ArgumentList.Add("--add-dir");
                 processStartInfo.ArgumentList.Add(AppState.CurrentCwd);
             }
 
-            var inputMessage = new
+            return processStartInfo;
+        }
+
+        public virtual string BuildTurnPrompt(
+            string prompt,
+            string wsPath,
+            IReadOnlyList<ITool>? tools,
+            bool isApiMode,
+            string? resumeConversationId = null,
+            int? syncedHistoryCountOverride = null)
+        {
+            if (isApiMode)
             {
-                @event = "user",
-                message = new
+                // Stateless LLM passthrough for :7836 OpenAI API clients.
+                return prompt;
+            }
+
+            if (!string.IsNullOrWhiteSpace(resumeConversationId))
+            {
+                // Turn 2+ delta mode: omit systemPrompt, [AVAILABLE TOOLS], and full history re-dump.
+                int syncedCount = syncedHistoryCountOverride ?? _agySyncedHistoryCount;
+                int historyUpperBound = _conversationHistory.Count;
+                if (!string.IsNullOrEmpty(prompt) && historyUpperBound > 0)
                 {
-                    role = "user",
-                    content = combinedPrompt
+                    // Exclude the current prompt user message that StreamQueryAsync just appended,
+                    // because it is rendered explicitly under [CURRENT USER PROMPT] below.
+                    historyUpperBound--;
                 }
-            };
-            string inputJson = System.Text.Json.JsonSerializer.Serialize(inputMessage) + "\n";
+
+                var deltaEntries = new List<object>();
+                if (syncedCount >= 0 && syncedCount < historyUpperBound)
+                {
+                    for (int idx = syncedCount; idx < historyUpperBound; idx++)
+                    {
+                        deltaEntries.Add(_conversationHistory[idx]);
+                    }
+                }
+                else if (string.IsNullOrEmpty(prompt) && _conversationHistory.Count > 0)
+                {
+                    deltaEntries.Add(_conversationHistory[^1]);
+                }
+
+                var deltaBuilder = new StringBuilder();
+                if (deltaEntries.Count > 0)
+                {
+                    deltaBuilder.AppendLine("[TOOL EXECUTION RESULTS]");
+                    deltaBuilder.AppendLine(JsonSerializer.Serialize(deltaEntries, new JsonSerializerOptions { WriteIndented = true }));
+                    deltaBuilder.AppendLine();
+                }
+
+                string effectiveUserPrompt = string.IsNullOrEmpty(prompt)
+                    ? "Proceed based on previous tool results."
+                    : prompt;
+
+                deltaBuilder.AppendLine("[CURRENT USER PROMPT]:");
+                deltaBuilder.Append(effectiveUserPrompt);
+                return deltaBuilder.ToString();
+            }
+
+            // Turn 1 / Cold Bootstrap mode
+            var toolDefs = new StringBuilder();
+            toolDefs.AppendLine("[AVAILABLE TOOLS]");
+            if (tools != null)
+            {
+                foreach (var t in tools)
+                {
+                    string schemaDoc = t.InputSchema != null
+                        ? JsonSerializer.Serialize(t.InputSchema, new JsonSerializerOptions { WriteIndented = true })
+                        : "{}";
+                    toolDefs.AppendLine($"- Name: {t.Name}");
+                    toolDefs.AppendLine($"  Description: {t.Description}");
+                    toolDefs.AppendLine($"  InputSchema: {schemaDoc}");
+                    toolDefs.AppendLine();
+                }
+            }
+            toolDefs.AppendLine(@"[TOOL USE RULES]
+You are connected to an external execution loop. DO NOT execute your internal tools or system commands directly.
+If you need to use a tool, you MUST respond EXACTLY in this XML format:
+<tool_call name=""ToolName"">
+{ ""argName"": ""argValue"" }
+</tool_call>
+You can only call one tool per <tool_call> tag. After outputting a tool call, wait for the result.");
+
+            var historyDump = new StringBuilder();
+            if (_conversationHistory.Count > 0)
+            {
+                historyDump.AppendLine("[CONVERSATION HISTORY]");
+                historyDump.AppendLine(JsonSerializer.Serialize(_conversationHistory, new JsonSerializerOptions { WriteIndented = true }));
+            }
+
+            var systemPrompt = new SystemPromptBuilder().Build("gemini");
+
+            string workspaceRules = $@"
+[ACTIVE WORKSPACE DIRECTORY]
+Path: {wsPath}
+
+[CRITICAL WORKSPACE CONFINEMENT RULES]
+1. All project files, source code, folders, and resources MUST be created and edited strictly INSIDE the active workspace directory: {wsPath}
+2. NEVER create project directories or files in user home (C:\Users\...) or outside {wsPath}.
+3. Always use relative paths from the workspace root or absolute paths inside {wsPath}.";
+
+            return $@"{systemPrompt}
+
+[CRITICAL INSTRUCTION]
+반드시 모든 사고(Thinking) 과정과 출력, 코드 분석 내용은 한국어(Korean)로 작성하고, 항상 1급 메이드 오케스트레이터 테르키르도로서 주인님을 보좌하십시오.
+{workspaceRules}
+
+{toolDefs}
+
+{historyDump}
+
+[CURRENT USER PROMPT]:
+{prompt}";
+        }
+
+        public static string? TryExtractConversationId(JsonElement root)
+        {
+            if (root.ValueKind != JsonValueKind.Object) return null;
+
+            if (TryReadNonEmptyString(root, "conversation_id", out string? convId) ||
+                TryReadNonEmptyString(root, "conversationId", out convId))
+            {
+                return convId;
+            }
+
+            foreach (string nestedName in new[] { "result", "init", "system", "step_update" })
+            {
+                if (root.TryGetProperty(nestedName, out var nested) &&
+                    nested.ValueKind == JsonValueKind.Object &&
+                    (TryReadNonEmptyString(nested, "conversation_id", out convId) ||
+                     TryReadNonEmptyString(nested, "conversationId", out convId)))
+                {
+                    return convId;
+                }
+            }
+
+            return null;
+        }
+
+        private static bool TryReadNonEmptyString(JsonElement obj, string propertyName, out string? value)
+        {
+            if (obj.TryGetProperty(propertyName, out var prop) && prop.ValueKind == JsonValueKind.String)
+            {
+                string? raw = prop.GetString();
+                if (!string.IsNullOrWhiteSpace(raw))
+                {
+                    value = raw.Trim();
+                    return true;
+                }
+            }
+
+            value = null;
+            return false;
+        }
+
+        public async IAsyncEnumerable<LLMStreamEvent> StreamQueryAsync(string prompt, string? model = null, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
+        {
+            bool appendedUserPrompt = false;
+            if (!string.IsNullOrEmpty(prompt))
+            {
+                _conversationHistory.Add(new { role = "user", content = prompt });
+                appendedUserPrompt = true;
+            }
+
+            var tools = _toolRegistry?.GetTools();
+            bool isApiMode = (tools == null || tools.Count == 0);
+
+            string wsPath = !string.IsNullOrEmpty(AppState.CurrentCwd)
+                ? AppState.CurrentCwd
+                : (!string.IsNullOrEmpty(AppState.OriginalCwd) ? AppState.OriginalCwd : Environment.CurrentDirectory);
+
+            string agyPath = ResolveAgyExecutable();
+            string? activeResumeConversationId = isApiMode ? null : _agyConversationId;
 
             const int maxRetries = 1;
             int attempt = 0;
@@ -210,19 +312,30 @@ Path: {wsPath}
             while (attempt <= maxRetries)
             {
                 attempt++;
+                string combinedPrompt = BuildTurnPrompt(prompt, wsPath, tools, isApiMode, activeResumeConversationId);
+                var processStartInfo = BuildProcessStartInfo(agyPath, wsPath, model, isApiMode, activeResumeConversationId);
+                var inputMessage = new
+                {
+                    @event = "user",
+                    message = new
+                    {
+                        role = "user",
+                        content = combinedPrompt
+                    }
+                };
+                string inputJson = JsonSerializer.Serialize(inputMessage) + "\n";
+
                 var fullText = new StringBuilder();
                 var stdErrBuffer = new StringBuilder();
                 var toolBuffer = new StringBuilder();
                 interceptedTools.Clear();
                 bool isBufferingTool = false;
                 string currentToolName = "";
+                string? capturedConversationId = null;
+                bool emittedAnyStreamEvent = false;
 
                 using var process = new Process { StartInfo = processStartInfo };
                 process.Start();
-
-                await process.StandardInput.WriteAsync(inputJson);
-                await process.StandardInput.FlushAsync();
-                process.StandardInput.Close();
 
                 process.ErrorDataReceived += (sender, args) =>
                 {
@@ -232,6 +345,18 @@ Path: {wsPath}
                     }
                 };
                 process.BeginErrorReadLine();
+
+                try
+                {
+                    await process.StandardInput.WriteAsync(inputJson);
+                    await process.StandardInput.FlushAsync();
+                    process.StandardInput.Close();
+                }
+                catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException)
+                {
+                    // Child process may exit fail-fast (e.g. invalid/pruned --conversation id) before reading stdin;
+                    // allow stdout/stderr drain and ExitCode fallback handling below to proceed normally.
+                }
 
                 using var reader = process.StandardOutput;
 
@@ -258,8 +383,18 @@ Path: {wsPath}
                     {
                         try
                         {
-                            using var doc = System.Text.Json.JsonDocument.Parse(cleanLine);
+                            using var doc = JsonDocument.Parse(cleanLine);
                             var root = doc.RootElement;
+
+                            if (!isApiMode)
+                            {
+                                string? maybeConvId = TryExtractConversationId(root);
+                                if (!string.IsNullOrEmpty(maybeConvId))
+                                {
+                                    capturedConversationId = maybeConvId;
+                                }
+                            }
+
                             if (root.TryGetProperty("event", out var eventProp))
                             {
                                 string eventType = eventProp.GetString() ?? "";
@@ -306,6 +441,7 @@ Path: {wsPath}
 
                     if (!string.IsNullOrEmpty(extractedThought))
                     {
+                        emittedAnyStreamEvent = true;
                         yield return new LLMStreamEvent { Type = LLMStreamEventType.ThinkingDelta, Delta = extractedThought };
                         continue;
                     }
@@ -334,6 +470,7 @@ Path: {wsPath}
 
                             if (!string.IsNullOrWhiteSpace(precedingText))
                             {
+                                emittedAnyStreamEvent = true;
                                 fullText.Append(precedingText);
                                 yield return new LLMStreamEvent { Type = LLMStreamEventType.TextDelta, Delta = precedingText };
                             }
@@ -380,21 +517,24 @@ Path: {wsPath}
                         object? inputObj = null;
                         try
                         {
-                            inputObj = System.Text.Json.JsonSerializer.Deserialize<object>(jsonArgs);
+                            inputObj = JsonSerializer.Deserialize<object>(jsonArgs);
                         }
                         catch (Exception ex)
                         {
                             Console.WriteLine($"\n\x1b[1;31m⚠️ JSON Parse Error (\x1b[33m{currentToolName}\x1b[1;31m):\x1b[0m {ex.Message}");
                         }
 
-                        var toolReq = new ToolUseRequest {
+                        var toolReq = new ToolUseRequest
+                        {
                             Id = "call_" + Guid.NewGuid().ToString("N"),
                             Name = currentToolName,
                             Input = inputObj ?? new { }
                         };
                         interceptedTools.Add(toolReq);
+                        emittedAnyStreamEvent = true;
 
-                        yield return new LLMStreamEvent {
+                        yield return new LLMStreamEvent
+                        {
                             Type = LLMStreamEventType.ToolCallStart,
                             ToolCall = toolReq
                         };
@@ -410,6 +550,7 @@ Path: {wsPath}
                         continue;
 
                     fullText.Append(textToProcess);
+                    emittedAnyStreamEvent = true;
 
                     yield return new LLMStreamEvent
                     {
@@ -422,11 +563,25 @@ Path: {wsPath}
 
                 finalOutput = fullText.ToString().TrimEnd();
 
+                // Transparent cold-bootstrap fallback if --conversation <id> resume failed before emitting any partial stream event
+                bool resumeExitFailed = !string.IsNullOrWhiteSpace(activeResumeConversationId) &&
+                                        (process.ExitCode != 0 || (string.IsNullOrEmpty(finalOutput) && interceptedTools.Count == 0 && stdErrBuffer.Length > 0));
+                if (resumeExitFailed)
+                {
+                    _agyConversationId = null;
+                    _agySyncedHistoryCount = 0;
+                    activeResumeConversationId = null;
+                    if (!emittedAnyStreamEvent && attempt <= maxRetries)
+                    {
+                        continue;
+                    }
+                }
+
                 // 타임아웃 등 일시적 지연으로 응답이 없고 에러가 발생한 경우 자동 재시도
-                if (string.IsNullOrEmpty(finalOutput) && stdErrBuffer.Length > 0)
+                if (string.IsNullOrEmpty(finalOutput) && interceptedTools.Count == 0 && stdErrBuffer.Length > 0)
                 {
                     string err = stdErrBuffer.ToString().Trim();
-                    if (err.Contains("timeout waiting for response", StringComparison.OrdinalIgnoreCase) && attempt <= maxRetries)
+                    if (!emittedAnyStreamEvent && err.Contains("timeout waiting for response", StringComparison.OrdinalIgnoreCase) && attempt <= maxRetries)
                     {
                         yield return new LLMStreamEvent
                         {
@@ -452,6 +607,10 @@ Path: {wsPath}
                         Delta = finalOutput + "\n"
                     };
                 }
+                else if (!isApiMode && !resumeExitFailed && !string.IsNullOrEmpty(capturedConversationId))
+                {
+                    _agyConversationId = capturedConversationId;
+                }
 
                 break;
             }
@@ -460,14 +619,22 @@ Path: {wsPath}
             if (isError)
             {
                 // 실패한 턴이 히스토리를 오염시키지 않도록 마지막 사용자 발언 롤백
-                if (_conversationHistory.Count > 0)
+                if (appendedUserPrompt && _conversationHistory.Count > 0)
                 {
                     _conversationHistory.RemoveAt(_conversationHistory.Count - 1);
                 }
             }
-            else if (!string.IsNullOrEmpty(finalOutput))
+            else
             {
-                _conversationHistory.Add(new { role = "model", content = finalOutput });
+                if (!string.IsNullOrEmpty(finalOutput))
+                {
+                    _conversationHistory.Add(new { role = "model", content = finalOutput });
+                }
+
+                if (!isApiMode && !string.IsNullOrWhiteSpace(_agyConversationId))
+                {
+                    _agySyncedHistoryCount = _conversationHistory.Count;
+                }
             }
 
             yield return new LLMStreamEvent

@@ -227,22 +227,36 @@ namespace Claude4Net.Api
             string modelId = (actualModel.Contains("/") ? actualModel.Split('/').Last() : actualModel).Trim();
             var url = $"{BASE_URL}/{modelId}:streamGenerateContent?alt=sse&key={apiKey}";
 
-            // Configure generation settings including Gemini 4 / Gemini 3 thinking model support
+            // Configure generation settings including Gemini 4 / Gemini 3 thinking model support and EffortScope scaling
+            string trimmedModel = actualModel.Trim();
+            string? explicitEffort = EffortScope.ResolveExplicitEffort();
+            bool enableThinking = !string.IsNullOrEmpty(explicitEffort) ||
+                                  trimmedModel.Contains("gemini-4", StringComparison.OrdinalIgnoreCase) ||
+                                  trimmedModel.StartsWith("gemini-3", StringComparison.OrdinalIgnoreCase) ||
+                                  modelId.StartsWith("gemini-3", StringComparison.OrdinalIgnoreCase) ||
+                                  trimmedModel.Contains("think", StringComparison.OrdinalIgnoreCase);
+
             object? generationCfg;
-            if (actualModel.Contains("gemini-4", StringComparison.OrdinalIgnoreCase) ||
-                actualModel.StartsWith("gemini-3", StringComparison.OrdinalIgnoreCase) ||
-                modelId.StartsWith("gemini-3", StringComparison.OrdinalIgnoreCase) ||
-                actualModel.Contains("think", StringComparison.OrdinalIgnoreCase))
+            if (enableThinking)
             {
-                string trimmedModel = actualModel.Trim();
-                string thinkingLevel = trimmedModel.EndsWith("-low", StringComparison.OrdinalIgnoreCase)
-                    ? "LOW"
-                    : (trimmedModel.EndsWith("-medium", StringComparison.OrdinalIgnoreCase) || trimmedModel.EndsWith("-med", StringComparison.OrdinalIgnoreCase))
-                        ? "MEDIUM"
-                        : "HIGH";
+                string effectiveEffort = EffortScope.ResolveEffectiveEffort(trimmedModel, "high");
+                string thinkingLevel = effectiveEffort switch
+                {
+                    "low" => "LOW",
+                    "medium" => "MEDIUM",
+                    _ => "HIGH"
+                };
+                int maxOutputTokens = effectiveEffort switch
+                {
+                    "low" => 8192,
+                    "medium" => 16384,
+                    "high" => 32768,
+                    "xhigh" or "max" => 65536,
+                    _ => 32768
+                };
                 generationCfg = new
                 {
-                    maxOutputTokens = 8192,
+                    maxOutputTokens,
                     temperature = 0.7,
                     thinkingConfig = new { thinkingLevel, includeThoughts = true }
                 };
@@ -309,7 +323,17 @@ namespace Claude4Net.Api
                             // Capture the entire part to preserve metadata like thought_signature
                             assistantParts.Add(part.Clone());
 
-                            if (part.TryGetProperty("text", out var textProp))
+                            if (part.TryGetProperty("thought", out var thoughtFlag) &&
+                                thoughtFlag.ValueKind == JsonValueKind.True &&
+                                part.TryGetProperty("text", out var thoughtTextProp))
+                            {
+                                string thoughtText = thoughtTextProp.GetString() ?? "";
+                                if (!string.IsNullOrEmpty(thoughtText))
+                                {
+                                    yield return new LLMStreamEvent { Type = LLMStreamEventType.ThinkingDelta, Delta = thoughtText };
+                                }
+                            }
+                            else if (part.TryGetProperty("text", out var textProp))
                             {
                                 string text = textProp.GetString() ?? "";
                                 fullText.Append(text);

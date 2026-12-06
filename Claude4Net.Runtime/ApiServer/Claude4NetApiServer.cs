@@ -761,6 +761,7 @@ namespace Claude4Net.Runtime.ApiServer
                 var declaredToolNames = request.Tools?
                     .Select(tool => tool.Function.Name)
                     .ToHashSet(StringComparer.Ordinal) ?? new HashSet<string>(StringComparer.Ordinal);
+                using var effortScope = EffortScope.Begin(request.ReasoningEffort);
 
                 if (request.Stream)
                 {

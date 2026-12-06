@@ -15,31 +15,25 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Claude4Net.Runtime
 {
     /// <summary>
-    /// LLM ?�로바이?��? ?�성?�기 ?�한 ?�토�??�터?�이?�입?�다.
+    /// Factory contract for creating shared, request-scoped, or subagent-isolated <see cref="ILLMProvider"/> instances.
     /// </summary>
     public interface IProviderFactory
     {
         bool SupportsApiRequests { get; }
 
-        /// <summary>
-        /// 지?�된 ?�로바이???�스?�립?��? ?�성?????�는지 ?��?�?결정?�니??
-        /// </summary>
         bool CanCreate(ProviderDescriptor descriptor);
 
-        /// <summary>
-        /// ?�스?�립???�보�?기반?�로 LLM ?�로바이???�스?�스�??�성?�니??
-        /// </summary>
         ILLMProvider Create(ProviderDescriptor descriptor, IServiceProvider serviceProvider);
 
         ILLMProvider CreateRequestProvider(ProviderDescriptor descriptor, IServiceProvider serviceProvider);
+
+        ILLMProvider CreateIsolatedProvider(ProviderDescriptor descriptor, IServiceProvider serviceProvider, IToolRegistry toolRegistry) =>
+            CreateRequestProvider(descriptor, serviceProvider);
 
         RequestProviderLease CreateRequestProviderLease(ProviderDescriptor descriptor, IServiceProvider serviceProvider) =>
             RequestProviderLease.NonOwning(CreateRequestProvider(descriptor, serviceProvider));
     }
 
-    /// <summary>
-    /// Anthropic Claude ?�로바이???�성???�당?�는 ?�토리입?�다.
-    /// </summary>
     public class AnthropicProviderFactory : IProviderFactory
     {
         public bool SupportsApiRequests => true;
@@ -56,11 +50,14 @@ namespace Claude4Net.Runtime
             return serviceProvider.GetRequiredService<ClaudeService>();
         }
 
-        public ILLMProvider CreateRequestProvider(ProviderDescriptor descriptor, IServiceProvider serviceProvider)
+        public ILLMProvider CreateRequestProvider(ProviderDescriptor descriptor, IServiceProvider serviceProvider) =>
+            CreateIsolatedProvider(descriptor, serviceProvider, EmptyToolRegistry.Instance);
+
+        public ILLMProvider CreateIsolatedProvider(ProviderDescriptor descriptor, IServiceProvider serviceProvider, IToolRegistry toolRegistry)
         {
             if (descriptor == null) throw new ArgumentNullException(nameof(descriptor));
             var httpClient = serviceProvider.GetRequiredService<IHttpClientFactory>().CreateClient("Anthropic");
-            return new ClaudeService(new AnthropicClient(httpClient), EmptyToolRegistry.Instance);
+            return new ClaudeService(new AnthropicClient(httpClient), toolRegistry ?? EmptyToolRegistry.Instance);
         }
 
         public RequestProviderLease CreateRequestProviderLease(ProviderDescriptor descriptor, IServiceProvider serviceProvider)
@@ -72,9 +69,6 @@ namespace Claude4Net.Runtime
         }
     }
 
-    /// <summary>
-    /// Google Gemini Native ?�로바이???�성???�당?�는 ?�토리입?�다.
-    /// </summary>
     public class GeminiProviderFactory : IProviderFactory
     {
         public bool SupportsApiRequests => true;
@@ -91,11 +85,14 @@ namespace Claude4Net.Runtime
             return serviceProvider.GetRequiredService<GeminiProvider>();
         }
 
-        public ILLMProvider CreateRequestProvider(ProviderDescriptor descriptor, IServiceProvider serviceProvider)
+        public ILLMProvider CreateRequestProvider(ProviderDescriptor descriptor, IServiceProvider serviceProvider) =>
+            CreateIsolatedProvider(descriptor, serviceProvider, EmptyToolRegistry.Instance);
+
+        public ILLMProvider CreateIsolatedProvider(ProviderDescriptor descriptor, IServiceProvider serviceProvider, IToolRegistry toolRegistry)
         {
             if (descriptor == null) throw new ArgumentNullException(nameof(descriptor));
             var httpClient = serviceProvider.GetRequiredService<IHttpClientFactory>().CreateClient("Gemini");
-            return new GeminiProvider(httpClient, EmptyToolRegistry.Instance);
+            return new GeminiProvider(httpClient, toolRegistry ?? EmptyToolRegistry.Instance);
         }
 
         public RequestProviderLease CreateRequestProviderLease(ProviderDescriptor descriptor, IServiceProvider serviceProvider)
@@ -107,9 +104,6 @@ namespace Claude4Net.Runtime
         }
     }
 
-    /// <summary>
-    /// Ollama ?�로바이???�성???�당?�는 ?�토리입?�다.
-    /// </summary>
     public class OllamaProviderFactory : IProviderFactory
     {
         public bool SupportsApiRequests => true;
@@ -127,11 +121,14 @@ namespace Claude4Net.Runtime
             return serviceProvider.GetRequiredService<OllamaProvider>();
         }
 
-        public ILLMProvider CreateRequestProvider(ProviderDescriptor descriptor, IServiceProvider serviceProvider)
+        public ILLMProvider CreateRequestProvider(ProviderDescriptor descriptor, IServiceProvider serviceProvider) =>
+            CreateIsolatedProvider(descriptor, serviceProvider, EmptyToolRegistry.Instance);
+
+        public ILLMProvider CreateIsolatedProvider(ProviderDescriptor descriptor, IServiceProvider serviceProvider, IToolRegistry toolRegistry)
         {
             if (descriptor == null) throw new ArgumentNullException(nameof(descriptor));
             var httpClient = serviceProvider.GetRequiredService<IHttpClientFactory>().CreateClient("Ollama");
-            return new OllamaProvider(httpClient, EmptyToolRegistry.Instance);
+            return new OllamaProvider(httpClient, toolRegistry ?? EmptyToolRegistry.Instance);
         }
 
         public RequestProviderLease CreateRequestProviderLease(ProviderDescriptor descriptor, IServiceProvider serviceProvider)
@@ -143,9 +140,6 @@ namespace Claude4Net.Runtime
         }
     }
 
-    /// <summary>
-    /// Gemini CLI 프로바이더 생성을 담당하는 팩토리입니다.
-    /// </summary>
     public class GeminiCliProviderFactory : IProviderFactory
     {
         public bool SupportsApiRequests => true;
@@ -162,10 +156,13 @@ namespace Claude4Net.Runtime
             return serviceProvider.GetRequiredService<GeminiCliProvider>();
         }
 
-        public ILLMProvider CreateRequestProvider(ProviderDescriptor descriptor, IServiceProvider serviceProvider)
+        public ILLMProvider CreateRequestProvider(ProviderDescriptor descriptor, IServiceProvider serviceProvider) =>
+            CreateIsolatedProvider(descriptor, serviceProvider, EmptyToolRegistry.Instance);
+
+        public ILLMProvider CreateIsolatedProvider(ProviderDescriptor descriptor, IServiceProvider serviceProvider, IToolRegistry toolRegistry)
         {
             if (descriptor == null) throw new ArgumentNullException(nameof(descriptor));
-            return new GeminiCliProvider(EmptyToolRegistry.Instance);
+            return new GeminiCliProvider(toolRegistry ?? EmptyToolRegistry.Instance);
         }
 
         public RequestProviderLease CreateRequestProviderLease(ProviderDescriptor descriptor, IServiceProvider serviceProvider)
@@ -175,9 +172,6 @@ namespace Claude4Net.Runtime
         }
     }
 
-    /// <summary>
-    /// Antigravity CLI 프로바이더 생성을 담당하는 팩토리입니다.
-    /// </summary>
     public class AntigravityCliProviderFactory : IProviderFactory
     {
         public bool SupportsApiRequests => true;
@@ -194,10 +188,13 @@ namespace Claude4Net.Runtime
             return serviceProvider.GetRequiredService<Claude4Net.Api.AntigravityCliProvider>();
         }
 
-        public ILLMProvider CreateRequestProvider(ProviderDescriptor descriptor, IServiceProvider serviceProvider)
+        public ILLMProvider CreateRequestProvider(ProviderDescriptor descriptor, IServiceProvider serviceProvider) =>
+            CreateIsolatedProvider(descriptor, serviceProvider, EmptyToolRegistry.Instance);
+
+        public ILLMProvider CreateIsolatedProvider(ProviderDescriptor descriptor, IServiceProvider serviceProvider, IToolRegistry toolRegistry)
         {
             if (descriptor == null) throw new ArgumentNullException(nameof(descriptor));
-            return new Claude4Net.Api.AntigravityCliProvider(EmptyToolRegistry.Instance);
+            return new Claude4Net.Api.AntigravityCliProvider(toolRegistry ?? EmptyToolRegistry.Instance);
         }
 
         public RequestProviderLease CreateRequestProviderLease(ProviderDescriptor descriptor, IServiceProvider serviceProvider)
@@ -207,11 +204,6 @@ namespace Claude4Net.Runtime
         }
     }
 
-    /// <summary>
-    /// Zhipu AI GLM 프로바이더 생성을 담당하는 팩토리입니다.
-    /// GLM은 OpenAI 호환이지만 전용 <see cref="GlmProvider"/>를 사용하여
-    /// 기본 엔드포인트·모델명을 자동 적용합니다.
-    /// </summary>
     public class GlmProviderFactory : IProviderFactory
     {
         public bool SupportsApiRequests => true;
@@ -232,11 +224,14 @@ namespace Claude4Net.Runtime
             return new GlmProvider(httpClient, toolRegistry);
         }
 
-        public ILLMProvider CreateRequestProvider(ProviderDescriptor descriptor, IServiceProvider serviceProvider)
+        public ILLMProvider CreateRequestProvider(ProviderDescriptor descriptor, IServiceProvider serviceProvider) =>
+            CreateIsolatedProvider(descriptor, serviceProvider, EmptyToolRegistry.Instance);
+
+        public ILLMProvider CreateIsolatedProvider(ProviderDescriptor descriptor, IServiceProvider serviceProvider, IToolRegistry toolRegistry)
         {
             if (descriptor == null) throw new ArgumentNullException(nameof(descriptor));
             var httpClient = serviceProvider.GetRequiredService<IHttpClientFactory>().CreateClient("glm");
-            return new GlmProvider(httpClient, EmptyToolRegistry.Instance);
+            return new GlmProvider(httpClient, toolRegistry ?? EmptyToolRegistry.Instance);
         }
 
         public RequestProviderLease CreateRequestProviderLease(ProviderDescriptor descriptor, IServiceProvider serviceProvider)
@@ -248,9 +243,6 @@ namespace Claude4Net.Runtime
         }
     }
 
-    /// <summary>
-    /// Alibaba DashScope / Qwen 및 알리바바 코딩 플랜 프로바이더 생성을 담당하는 팩토리입니다.
-    /// </summary>
     public class QwenProviderFactory : IProviderFactory
     {
         public bool SupportsApiRequests => true;
@@ -275,11 +267,14 @@ namespace Claude4Net.Runtime
             return new QwenProvider(httpClient, toolRegistry);
         }
 
-        public ILLMProvider CreateRequestProvider(ProviderDescriptor descriptor, IServiceProvider serviceProvider)
+        public ILLMProvider CreateRequestProvider(ProviderDescriptor descriptor, IServiceProvider serviceProvider) =>
+            CreateIsolatedProvider(descriptor, serviceProvider, EmptyToolRegistry.Instance);
+
+        public ILLMProvider CreateIsolatedProvider(ProviderDescriptor descriptor, IServiceProvider serviceProvider, IToolRegistry toolRegistry)
         {
             if (descriptor == null) throw new ArgumentNullException(nameof(descriptor));
             var httpClient = serviceProvider.GetRequiredService<IHttpClientFactory>().CreateClient("qwen");
-            return new QwenProvider(httpClient, EmptyToolRegistry.Instance);
+            return new QwenProvider(httpClient, toolRegistry ?? EmptyToolRegistry.Instance);
         }
 
         public RequestProviderLease CreateRequestProviderLease(ProviderDescriptor descriptor, IServiceProvider serviceProvider)
@@ -291,9 +286,6 @@ namespace Claude4Net.Runtime
         }
     }
 
-    /// <summary>
-    /// 일반 OpenAI 호환 API 프로바이더 생성을 담당하는 팩토리입니다.
-    /// </summary>
     public class OpenAiCompatProviderFactory : IProviderFactory
     {
         public bool SupportsApiRequests => true;
@@ -315,11 +307,14 @@ namespace Claude4Net.Runtime
             return new OpenAiCompatProvider(httpClient, toolRegistry, descriptor);
         }
 
-        public ILLMProvider CreateRequestProvider(ProviderDescriptor descriptor, IServiceProvider serviceProvider)
+        public ILLMProvider CreateRequestProvider(ProviderDescriptor descriptor, IServiceProvider serviceProvider) =>
+            CreateIsolatedProvider(descriptor, serviceProvider, EmptyToolRegistry.Instance);
+
+        public ILLMProvider CreateIsolatedProvider(ProviderDescriptor descriptor, IServiceProvider serviceProvider, IToolRegistry toolRegistry)
         {
             ValidateDescriptor(descriptor);
             var httpClient = serviceProvider.GetRequiredService<IHttpClientFactory>().CreateClient("OpenAiCompat");
-            return new OpenAiCompatProvider(httpClient, EmptyToolRegistry.Instance, descriptor);
+            return new OpenAiCompatProvider(httpClient, toolRegistry ?? EmptyToolRegistry.Instance, descriptor);
         }
 
         public RequestProviderLease CreateRequestProviderLease(ProviderDescriptor descriptor, IServiceProvider serviceProvider)
@@ -357,4 +352,3 @@ namespace Claude4Net.Runtime
         }
     }
 }
-

@@ -47,6 +47,7 @@ namespace Claude4Net.Commands
             // --- [프로바이더/모델] ---
             new Command { Name = "login", Description = "프로바이더 로그인 및 API 키 등록 (qwen, alibaba, gemini, claude, glm, ollama 등)", Handler = Claude4Net.Commands.Handlers.ProviderCommands.HandleLogin },
             new Command { Name = "model", Description = "LLM 모델 목록 탐색 및 활성 모델 전환", Handler = Claude4Net.Commands.Handlers.ProviderCommands.HandleModel },
+            new Command { Name = "effort", Description = "추론 강도(Reasoning Effort) 조회 및 전환 (effort [low|medium|high|xhigh|max|auto])", Handler = Claude4Net.Commands.Handlers.ProviderCommands.HandleEffort },
 
             // --- [파일/작업공간] ---
             new Command { Name = "ls", Description = "현재 작업 디렉토리의 파일 및 폴더 목록 조회", Handler = Claude4Net.Commands.Handlers.FileCommands.HandleLs },
@@ -80,7 +81,9 @@ namespace Claude4Net.Commands
 
             // --- [테르키르도 오케스트레이터] ---
             new Command { Name = "maid", Description = "1급 메이드 오케스트레이터 테르키르도 관제 (maid status | mode | tier | memory | tea)", Handler = TerukirdoCommands.HandleMaid },
-            new Command { Name = "terukirdo", Description = "/maid 명령어의 별칭", Handler = TerukirdoCommands.HandleMaid }
+            new Command { Name = "terukirdo", Description = "/maid 명령어의 별칭", Handler = TerukirdoCommands.HandleMaid },
+            new Command { Name = "agent-legion", Description = "Octa-Ralph 병렬 무인 군단 가동 및 전술 무전망 관제 (agent-legion <목표> | status | radio | reset)", Handler = LegionCommands.HandleLegion },
+            new Command { Name = "legion", Description = "/agent-legion 명령어의 별칭", Handler = LegionCommands.HandleLegion }
         };
 
         /// <summary>
