@@ -907,12 +907,15 @@ namespace Claude4Net.Tests
         [Fact]
         public void Gemini_ContextLimit_DynamicResolution_MatchesSpecs()
         {
-            // Gemini Pro models have 2,000,000 (2M) context limit
+            // Gemini 4 Carbon & Gemini Pro models have 2,000,000 (2M) context limit
+            Assert.Equal(2_000_000, Claude4Net.Api.GeminiProvider.ResolveGeminiContextLimit("gemini-4-carbon-high"));
             Assert.Equal(2_000_000, Claude4Net.Api.GeminiProvider.ResolveGeminiContextLimit("gemini-1.5-pro"));
             Assert.Equal(2_000_000, Claude4Net.Api.GeminiProvider.ResolveGeminiContextLimit("gemini-2.0-pro-exp"));
             Assert.Equal(2_000_000, Claude4Net.Api.GeminiProvider.ResolveGeminiContextLimit("gemini-2.5-pro"));
 
-            // Gemini Flash models have 1,000,000 (1M) context limit
+            // Gemini 4 Neon / Hydrogen & Gemini Flash models have 1,000,000 (1M) context limit
+            Assert.Equal(1_000_000, Claude4Net.Api.GeminiProvider.ResolveGeminiContextLimit("gemini-4-neon-high"));
+            Assert.Equal(1_000_000, Claude4Net.Api.GeminiProvider.ResolveGeminiContextLimit("gemini-4-hydrogen-high"));
             Assert.Equal(1_000_000, Claude4Net.Api.GeminiProvider.ResolveGeminiContextLimit("gemini-1.5-flash"));
             Assert.Equal(1_000_000, Claude4Net.Api.GeminiProvider.ResolveGeminiContextLimit("gemini-2.0-flash"));
             Assert.Equal(1_000_000, Claude4Net.Api.GeminiProvider.ResolveGeminiContextLimit("gemini-2.5-flash"));

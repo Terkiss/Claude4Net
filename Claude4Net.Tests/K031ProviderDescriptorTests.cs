@@ -107,12 +107,12 @@ namespace Claude4Net.Tests
             var registry = ProviderRegistry.CreateWithDefaults();
 
             // Small 모델
-            Assert.Equal("gemini-2.0-flash", registry.GetDefaultModel("gemini", preferLarge: false));
-            Assert.Equal("claude-3-5-haiku-20241022", registry.GetDefaultModel("claude", preferLarge: false));
+            Assert.Equal("gemini-4-hydrogen-high", registry.GetDefaultModel("gemini", preferLarge: false));
+            Assert.Equal("claude-sonnet-5-5-medium", registry.GetDefaultModel("claude", preferLarge: false));
 
             // Large 모델
-            Assert.Equal("gemini-1.5-pro", registry.GetDefaultModel("gemini", preferLarge: true));
-            Assert.Equal("claude-3-5-sonnet-20241022", registry.GetDefaultModel("claude", preferLarge: true));
+            Assert.Equal("gemini-4-carbon-high", registry.GetDefaultModel("gemini", preferLarge: true));
+            Assert.Equal("claude-opus-5-5-high", registry.GetDefaultModel("claude", preferLarge: true));
 
             // 존재하지 않는 프로바이더
             Assert.Null(registry.GetDefaultModel("nonexistent"));

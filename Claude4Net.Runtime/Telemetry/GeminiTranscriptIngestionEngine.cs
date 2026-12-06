@@ -77,7 +77,7 @@ namespace Claude4Net.Runtime.Telemetry
             DateTime? lastUserTime = null;
             int turnPromptChars = 0;
             int turnCompChars = 0;
-            string currentModel = "Antigravity DeepCoder 2.0";
+            string currentModel = "Gemini 4 Carbon";
             int recordsCount = 0;
 
             while ((line = await reader.ReadLineAsync(ct)) != null)
@@ -133,17 +133,17 @@ namespace Claude4Net.Runtime.Telemetry
                         }
 
                         // Determine model heuristic based on complexity or content
-                        if (content != null && (content.Contains("Claude") || content.Contains("Sonnet")))
+                        if (content != null && (content.Contains("Claude") || content.Contains("Sonnet") || content.Contains("Opus")))
                         {
-                            currentModel = "Claude 3.7 Sonnet";
+                            currentModel = "Claude Sonnet 5.5";
                         }
                         else if (content != null && content.Contains("Gemini"))
                         {
-                            currentModel = "Gemini 3.7 Pro";
+                            currentModel = "Gemini 4 Carbon";
                         }
                         else
                         {
-                            currentModel = "Antigravity DeepCoder 2.0";
+                            currentModel = "Gemini 4 Carbon";
                         }
                     }
                     else if (type == "CODE_ACTION" || type == "TOOL_RESULT")

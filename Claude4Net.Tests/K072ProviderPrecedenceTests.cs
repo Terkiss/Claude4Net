@@ -156,7 +156,7 @@ namespace Claude4Net.Tests
             SettingsManager.ApplyPrecedence(config, null, null);
 
             Assert.Equal("gemini", AppState.ActiveProvider);
-            Assert.Equal("gemini-3.1-flash-lite-preview", AppState.ActiveModel);
+            Assert.Equal("gemini-4-carbon-high", AppState.ActiveModel);
             Assert.False(AppState.IsProviderExplicitlySet);
 
             // Case 2: Config values specified

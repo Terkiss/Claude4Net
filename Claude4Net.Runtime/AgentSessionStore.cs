@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Security;
 using System.Text.Json;
 using System.Collections.Generic;
@@ -67,6 +68,108 @@ namespace Claude4Net.Runtime
             string sessionFilePath = Path.Combine(SessionDir, "session.json");
             string json = JsonSerializer.Serialize(record, _jsonOptions);
             await File.WriteAllTextAsync(sessionFilePath, json);
+        }
+
+        /// <summary>
+        /// 대화 히스토리(conversation.json)를 세션 디렉토리에 자동 저장합니다.
+        /// </summary>
+        public async Task SaveConversationHistoryAsync(IEnumerable<object> history)
+        {
+            EnsureSessionDirectory();
+            string filePath = Path.Combine(SessionDir, "conversation.json");
+            string json = JsonSerializer.Serialize(history, _jsonOptions);
+            await File.WriteAllTextAsync(filePath, json);
+        }
+
+        /// <summary>
+        /// 저장된 대화 히스토리(conversation.json)를 불러옵니다.
+        /// </summary>
+        public async Task<List<object>> LoadConversationHistoryAsync()
+        {
+            string filePath = Path.Combine(SessionDir, "conversation.json");
+            if (!File.Exists(filePath)) return new List<object>();
+
+            try
+            {
+                string json = await File.ReadAllTextAsync(filePath);
+                var elements = JsonSerializer.Deserialize<List<JsonElement>>(json);
+                if (elements == null) return new List<object>();
+                return elements.Cast<object>().ToList();
+            }
+            catch
+            {
+                return new List<object>();
+            }
+        }
+
+        /// <summary>
+        /// 워크스페이스 내 가장 최근에 갱신된 세션 ID를 반환합니다 (-c / --continue 지원).
+        /// </summary>
+        public static string? GetLatestSessionId(string workspaceRoot)
+        {
+            var sessions = ListSessions(workspaceRoot, limit: 1);
+            return sessions.Count > 0 ? sessions[0].SessionId : null;
+        }
+
+        /// <summary>
+        /// 워크스페이스 내 저장된 세션 목록을 최신순으로 반환합니다.
+        /// </summary>
+        public static List<(string SessionId, DateTime LastModifiedUtc, AgentSessionRecord? Record, int MessageCount)> ListSessions(
+            string workspaceRoot,
+            int limit = 20)
+        {
+            var list = new List<(string SessionId, DateTime LastModifiedUtc, AgentSessionRecord? Record, int MessageCount)>();
+            if (string.IsNullOrWhiteSpace(workspaceRoot)) return list;
+
+            string sessionBaseDir = Path.Combine(workspaceRoot, ".claude4net", "sessions");
+            if (!Directory.Exists(sessionBaseDir)) return list;
+
+            try
+            {
+                foreach (var dir in Directory.EnumerateDirectories(sessionBaseDir))
+                {
+                    string sessionId = Path.GetFileName(dir);
+                    if (string.IsNullOrWhiteSpace(sessionId)) continue;
+
+                    string sessionJson = Path.Combine(dir, "session.json");
+                    string convJson = Path.Combine(dir, "conversation.json");
+
+                    if (!File.Exists(sessionJson) && !File.Exists(convJson)) continue;
+
+                    DateTime lastWrite = File.Exists(convJson)
+                        ? File.GetLastWriteTimeUtc(convJson)
+                        : File.GetLastWriteTimeUtc(sessionJson);
+
+                    AgentSessionRecord? record = null;
+                    if (File.Exists(sessionJson))
+                    {
+                        try
+                        {
+                            record = JsonSerializer.Deserialize<AgentSessionRecord>(File.ReadAllText(sessionJson));
+                        }
+                        catch { }
+                    }
+
+                    int msgCount = 0;
+                    if (File.Exists(convJson))
+                    {
+                        try
+                        {
+                            var arr = JsonSerializer.Deserialize<List<JsonElement>>(File.ReadAllText(convJson));
+                            msgCount = arr?.Count ?? 0;
+                        }
+                        catch { }
+                    }
+
+                    list.Add((sessionId, lastWrite, record, msgCount));
+                }
+            }
+            catch { }
+
+            return list
+                .OrderByDescending(x => x.LastModifiedUtc)
+                .Take(Math.Max(1, limit))
+                .ToList();
         }
 
         /// <summary>

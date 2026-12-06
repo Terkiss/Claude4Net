@@ -152,7 +152,7 @@ namespace Claude4Net.Runtime
             }
             else
             {
-                AppState.ActiveModel = "gemini-3.1-flash-lite-preview"; // Default model
+                AppState.ActiveModel = "gemini-4-carbon-high"; // Default model
             }
         }
     }

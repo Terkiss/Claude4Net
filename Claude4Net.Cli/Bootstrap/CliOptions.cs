@@ -39,6 +39,61 @@ public sealed class CliOptions
     public string? DoctorArgs { get; set; }
 
     /// <summary>
+    /// Whether to run the mcp CLI subcommand (e.g. claude4net mcp list|add|remove).
+    /// </summary>
+    public bool IsMcpSubcommand { get; set; }
+
+    /// <summary>
+    /// Arguments for the mcp CLI subcommand.
+    /// </summary>
+    public string? McpSubcommandArgs { get; set; }
+
+    /// <summary>
+    /// Headless one-shot print mode (-p / --print / --prompt).
+    /// </summary>
+    public bool IsPrintMode { get; set; }
+
+    /// <summary>
+    /// One-shot prompt string when -p / --print / --prompt is used.
+    /// </summary>
+    public string? Prompt { get; set; }
+
+    /// <summary>
+    /// Initial kickoff prompt for interactive TUI (-i / --prompt-interactive).
+    /// </summary>
+    public string? InteractivePrompt { get; set; }
+
+    /// <summary>
+    /// Output format for headless mode: "text" (default), "json", or "stream-json".
+    /// </summary>
+    public string OutputFormat { get; set; } = "text";
+
+    /// <summary>
+    /// Input format for headless/piped mode: "text" (default) or "stream-json".
+    /// </summary>
+    public string InputFormat { get; set; } = "text";
+
+    /// <summary>
+    /// Whether to resume the most recent conversation session in the workspace (-c / --continue).
+    /// </summary>
+    public bool ContinueLatestSession { get; set; }
+
+    /// <summary>
+    /// Specific session ID to resume (-r / --resume / --conversation).
+    /// </summary>
+    public string? ResumeSessionId { get; set; }
+
+    /// <summary>
+    /// Reasoning effort level (--effort low|medium|high|max).
+    /// </summary>
+    public string? EffortLevel { get; set; }
+
+    /// <summary>
+    /// Additional allowed workspace directories (--add-dir <dir>).
+    /// </summary>
+    public List<string> AdditionalDirectories { get; } = new();
+
+    /// <summary>
     /// Whether to use the legacy CLI interface. (Reserved for Lumen migration)
     /// </summary>
     public bool LegacyCli { get; set; }
@@ -133,9 +188,87 @@ public sealed class CliOptions
                 options.UseLumen = true;
                 options.ValidationError = $"{arg}: Dashboard and Lumen now start automatically. Legacy UI has been removed.";
             }
-            else if (arg.Equals("--yolo", StringComparison.OrdinalIgnoreCase))
+            else if (arg.Equals("--yolo", StringComparison.OrdinalIgnoreCase) ||
+                     arg.Equals("--dangerously-skip-permissions", StringComparison.OrdinalIgnoreCase))
             {
                 options.PermissionModeArg = "yolo";
+            }
+            else if ((arg.Equals("-p", StringComparison.Ordinal) ||
+                      arg.Equals("--print", StringComparison.OrdinalIgnoreCase) ||
+                      arg.Equals("--prompt", StringComparison.OrdinalIgnoreCase)))
+            {
+                options.IsPrintMode = true;
+                options.StartDashboard = false;
+                if (i + 1 < args.Length && !args[i + 1].StartsWith("-"))
+                {
+                    options.Prompt = args[++i];
+                }
+            }
+            else if ((arg.Equals("-i", StringComparison.Ordinal) ||
+                      arg.Equals("--prompt-interactive", StringComparison.OrdinalIgnoreCase)) && i + 1 < args.Length)
+            {
+                options.InteractivePrompt = args[++i];
+            }
+            else if (arg.Equals("--output-format", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+            {
+                string fmt = args[++i].Trim().ToLowerInvariant();
+                if (fmt is "text" or "json" or "stream-json")
+                {
+                    options.OutputFormat = fmt;
+                }
+                else
+                {
+                    options.HardValidationError = $"Invalid --output-format '{fmt}'. Valid values: text, json, stream-json.";
+                    options.ValidationError = options.HardValidationError;
+                }
+            }
+            else if (arg.Equals("--input-format", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+            {
+                string fmt = args[++i].Trim().ToLowerInvariant();
+                if (fmt is "text" or "stream-json")
+                {
+                    options.InputFormat = fmt;
+                }
+                else
+                {
+                    options.HardValidationError = $"Invalid --input-format '{fmt}'. Valid values: text, stream-json.";
+                    options.ValidationError = options.HardValidationError;
+                }
+            }
+            else if (arg.Equals("-c", StringComparison.Ordinal) ||
+                     arg.Equals("--continue", StringComparison.OrdinalIgnoreCase))
+            {
+                options.ContinueLatestSession = true;
+            }
+            else if (arg.Equals("-r", StringComparison.Ordinal) ||
+                     arg.Equals("--resume", StringComparison.OrdinalIgnoreCase) ||
+                     arg.Equals("--conversation", StringComparison.OrdinalIgnoreCase))
+            {
+                if (i + 1 < args.Length && !args[i + 1].StartsWith("-"))
+                {
+                    options.ResumeSessionId = args[++i];
+                }
+                else
+                {
+                    options.ContinueLatestSession = true;
+                }
+            }
+            else if (arg.Equals("--effort", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+            {
+                string effort = args[++i].Trim().ToLowerInvariant();
+                if (effort is "low" or "medium" or "high" or "max")
+                {
+                    options.EffortLevel = effort;
+                }
+                else
+                {
+                    options.HardValidationError = $"Invalid --effort '{effort}'. Valid values: low, medium, high, max.";
+                    options.ValidationError = options.HardValidationError;
+                }
+            }
+            else if (arg.Equals("--add-dir", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+            {
+                options.AdditionalDirectories.Add(args[++i]);
             }
             else if (arg.Equals("--setworkspace", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
             {
@@ -148,14 +281,22 @@ public sealed class CliOptions
             else if (i == 0 && arg.Equals("doctor", StringComparison.OrdinalIgnoreCase))
             {
                 options.IsDoctor = true;
+                options.StartDashboard = false;
                 options.DoctorArgs = string.Join(" ", args.Skip(1));
                 break;
             }
-            else if (arg.Equals("--provider", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+            else if (i == 0 && arg.Equals("mcp", StringComparison.OrdinalIgnoreCase))
+            {
+                options.IsMcpSubcommand = true;
+                options.StartDashboard = false;
+                options.McpSubcommandArgs = string.Join(" ", args.Skip(1));
+                break;
+            }
+            else if ((arg.Equals("--provider", StringComparison.OrdinalIgnoreCase) || arg.Equals("-P", StringComparison.Ordinal)) && i + 1 < args.Length)
             {
                 options.Provider = args[++i];
             }
-            else if (arg.Equals("--model", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+            else if ((arg.Equals("--model", StringComparison.OrdinalIgnoreCase) || arg.Equals("-m", StringComparison.Ordinal)) && i + 1 < args.Length)
             {
                 options.Model = args[++i];
             }
@@ -231,6 +372,11 @@ public sealed class CliOptions
             }
         }
 
+        if (options.IsPrintMode && string.IsNullOrEmpty(options.Prompt) && remaining.Count > 0)
+        {
+            options.Prompt = string.Join(" ", remaining);
+            remaining.Clear();
+        }
 
         options.RemainingArgs = remaining.ToArray();
         return options;

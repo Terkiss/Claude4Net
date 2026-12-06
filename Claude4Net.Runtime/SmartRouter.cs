@@ -228,7 +228,7 @@ namespace Claude4Net.Runtime
             }
 
             // 레지스트리에 없는 경우 기존 폴백
-            return AppState.ActiveModel ?? "gemini-3.1-pro";
+            return AppState.ActiveModel ?? "gemini-4-carbon-high";
         }
 
         /// <summary>

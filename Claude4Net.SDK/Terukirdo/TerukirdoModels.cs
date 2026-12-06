@@ -74,7 +74,7 @@ namespace Claude4Net.SDK.Terukirdo
     /// </summary>
     public class TerukirdoStatusSummary
     {
-        public string ProtocolVersion { get; set; } = "v5.4";
+        public string ProtocolVersion { get; set; } = "v6.0";
         public TerukirdoMode CurrentMode { get; set; } = TerukirdoMode.Orchestrator;
         public AdaptiveLoopTier DefaultTier { get; set; } = AdaptiveLoopTier.Tier2_MediumRisk_RalphLoop;
         public bool PrimeDirectiveActive { get; set; } = true;

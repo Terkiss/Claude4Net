@@ -51,12 +51,10 @@ description: Implement project code, features, bug fixes, refactors, configurati
 - 변경 범위를 요청에 맞게 좁게 유지한다.
 - 사용자의 기존 변경을 되돌리지 않는다.
 - 동작이 바뀌면 테스트를 갱신하거나 검증 필요성을 명시한다.
-- **[Harness vs Runtime Domain Boundary Isolation Rule]**: 개발 하네스(`.agents/`, `~/.gemini/`)와 애플리케이션 런타임(`.claude4net/`, `~/.claude4net/`)을 절대 혼동하거나 교차 참조하지 않는다. 런타임 코드는 오직 자신의 네임스페이스 및 작업 경로만을 조작해야 한다.
-- **[5-Layer Path Sanitization Rule]**: 동적 스킬, 파일, 리소스 경로 생성 시 반드시 ① 정규식 화이트리스트(`^[a-zA-Z0-9_-]+$`), ② Tilde(`~`)의 `UserProfile` 명시적 확장, ③ `Path.GetFullPath` 정규화, ④ `StartsWith(basePath)` 이중 검증, ⑤ 위험 확장자(`.exe`, `.dll`, `.bat`, `.cmd`, `.sh`) 차단의 5단계 방어를 강제한다.
-- **[Subprocess Provider Prompt Injection Rule]**: 외부 CLI(예: `antigravity-cli`, `ollama`)를 서브프로세스로 브릿지할 때는, 서브 도구의 기본 페르소나에 묻히지 않도록 반드시 해결된 상위 시스템 프로토콜(SystemPromptBuilder)을 입력 스트림 최상단에 주입하여 에이전트 정체성을 보존해야 한다.
-- **[Targeted Audit Suppression Clean Build Standard]**: 0-Warnings 클린 빌드를 달성할 때, 전체 감사를 무력화하는 전역 `NoWarn` 대신 `Directory.Build.props`에서 `<NuGetAuditSuppress Include="<CVE-URL>" />`로 특정 검토된 권고만을 정밀 억제하여 보안 감사 무결성을 유지해야 한다.
 - 인증, 권한, 결제, 개인정보, 데이터 삭제, migration, 배포 설정 변경은 high-risk로 보고 `AGENTS.md`의 Risk Policy와 Safety Policy를 따른다.
 - 기존 코드에서 하드코딩된 API 키, 시크릿, 기본값을 발견해도 즉시 제거하지 않는다. 사용자가 의도적으로 배치한 것일 수 있으므로 반드시 사용자에게 의도를 확인(FORCE_ASK)한 후 처리한다.
+- **Baseline Test Integrity Guard**: Execution Card의 `allowed_files`에 명시적으로 승인된 정당한 갱신이 아닌 한, 기존 베이스라인 테스트(`tests/**`)의 검증 기준이나 어설션을 통과 목적으로 임의 완화·삭제·주석 처리하지 않는다.
+- **Peer Tactical Radio Sync (`/agent-legion` 파티션 작업 시)**: `/agent-legion` 병렬 분대 파티션 작업 수행 시 `python .agents/skills/agent-legion/scripts/legion_radio.py read --since`로 공유 인터페이스·스키마 합의(`#seq`)를 확인하고 배타적 `allowed_files` 경계를 준수한다.
 - 관련 검증 또는 실행하지 못한 이유 없이 기능 작업을 완료로 보고하지 않는다.
 
 ## Documentation Updates

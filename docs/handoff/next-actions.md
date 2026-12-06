@@ -4,35 +4,35 @@
 
 ## Active Actions
 
-### Action: Short title
+### Action: Run Ralph Loop Final Control & Present Commit Checkpoint
 
-- Status: proposed | approved | done | deferred | rejected
-- Skill:
-- Priority:
-- Reason:
-- Verification:
+- Status: approved
+- Skill: `verify-change`
+- Priority: P1
+- Reason: Complete independent Read-Only verification (`first-reviewer`, `tech-expert`, `universal-final-controller`, `final-approach-control`) for `SPEC-20261206-GEMINI4-CARBON-V6` before requesting Master's commit approval.
+- Verification: `dotnet build Claude4Net.slnx -c Release`, `dotnet test Claude4Net.Tests/Claude4Net.Tests.csproj -c Release --no-build --filter "FullyQualifiedName!~OfficialOpenAiSdkBlackBoxIntegrationTests"`, and `git diff --check`.
 
 #### Steps
 
-- 
+- Dispatch `first-reviewer` (`Model="pro"`) and `tech-expert` (`Model="pro"`) over the unified diff for Cards 1–4.
+- Dispatch `universal-final-controller` (`Model="flash"`) and `final-approach-control` (`Model="flash"`) to verify raw exit codes and Git staging state (`APPROVED FOR COMMIT ONLY`).
+- Present consolidated verification report to Master for explicit commit confirmation.
 
-## Domain Insert Candidate
+### Action: Optional Host Python `openai` SDK Environment Provisioning
 
-문서 반영 작업이면 아래 블록을 사용한다.
+- Status: proposed
+- Skill: `verify-change`
+- Priority: P3
+- Reason: `OfficialOpenAiSdkBlackBoxIntegrationTests` probes host Python for the `openai` package and hits the Windows Store `WindowsApps\python.exe` stub (`exit code 9009`) when `PyManager\python.exe` does not have `openai` installed.
+- Verification: Set `CLAUDE4NET_TEST_PYTHON` to a Python interpreter with `openai` installed and run `dotnet test Claude4Net.Tests/Claude4Net.Tests.csproj -c Release --no-build --filter "FullyQualifiedName~OfficialOpenAiSdkBlackBoxIntegrationTests"`.
 
-### Candidate: Short title
+#### Steps
 
-- Status: proposed | approved | moved | rejected
-- Target doc:
-- Insert section:
-- Related doc:
-- Reason:
-
-#### Content
-
-- 
+- Provision an isolated virtual environment containing `openai` (with explicit Master confirmation before any `pip install`).
+- Export `CLAUDE4NET_TEST_PYTHON` pointing to that interpreter when running the Python SDK black-box test.
 
 ## Handoff Notes
 
-- Include file paths, commands, or unresolved risks when they help the next worker.
+- Key spec: `docs/specs/gemini4_carbon_modernization.spec.md` (`SPEC-20261206-GEMINI4-CARBON-V6`).
+- Out-of-scope guards: Do not modify `docs/ebook/**`, `Claude4Net.MyPlugins/ImageEngineTool.cs`, `.agents/**`, `AGENTS.md`, or `Terukirdo_Protocol_v6.0.md`.
 - Do not duplicate completed decisions from `docs/handoff/decisions.md`.

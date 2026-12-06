@@ -14,7 +14,6 @@
 | `operations/` | release, rollback, monitoring, incident 대응 기준을 기록한다. |
 | `handoff/` | Antigravity/AGY 작업 중 현재 상태, 결정, 열린 질문, 다음 액션을 기록한다. |
 | `harness/` | Antigravity/AGY harness의 routing, risk, quality, documentation 정책을 기록한다. |
-| `specs/` | 시스템 및 서브에이전트 확정 명세서(SPEC-LOCKED)를 보관한다. |
 
 ## Rules
 

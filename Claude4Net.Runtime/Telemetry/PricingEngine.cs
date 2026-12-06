@@ -25,11 +25,35 @@ namespace Claude4Net.Runtime.Telemetry
         {
             _pricingTable = new ConcurrentDictionary<string, ModelPricing>(StringComparer.OrdinalIgnoreCase)
             {
-                // Google Gemini 3.8 & 3.7 Series
+                // Google Gemini 4 Carbon / Neon / Hydrogen / Orchestrator Series
+                ["gemini-4-carbon-high"]    = new ModelPricing { PromptCostPer1M = 1.25, CompCostPer1M = 5.00 },
+                ["gemini-4-carbon-medium"]  = new ModelPricing { PromptCostPer1M = 1.25, CompCostPer1M = 5.00 },
+                ["gemini-4-carbon-low"]     = new ModelPricing { PromptCostPer1M = 1.25, CompCostPer1M = 5.00 },
+                ["gemini-4-carbon"]         = new ModelPricing { PromptCostPer1M = 1.25, CompCostPer1M = 5.00 },
+                ["Gemini 4 Carbon"]         = new ModelPricing { PromptCostPer1M = 1.25, CompCostPer1M = 5.00 },
+                ["gemini-4-neon-xhigh"]     = new ModelPricing { PromptCostPer1M = 0.85, CompCostPer1M = 3.40 },
+                ["gemini-4-neon-high"]      = new ModelPricing { PromptCostPer1M = 0.85, CompCostPer1M = 3.40 },
+                ["gemini-4-neon-medium"]    = new ModelPricing { PromptCostPer1M = 0.85, CompCostPer1M = 3.40 },
+                ["gemini-4-neon-low"]       = new ModelPricing { PromptCostPer1M = 0.85, CompCostPer1M = 3.40 },
+                ["gemini-4-neon"]           = new ModelPricing { PromptCostPer1M = 0.85, CompCostPer1M = 3.40 },
+                ["Gemini 4 Neon"]           = new ModelPricing { PromptCostPer1M = 0.85, CompCostPer1M = 3.40 },
+                ["gemini-4-hydrogen-xhigh"] = new ModelPricing { PromptCostPer1M = 0.15, CompCostPer1M = 0.60 },
+                ["gemini-4-hydrogen-high"]  = new ModelPricing { PromptCostPer1M = 0.15, CompCostPer1M = 0.60 },
+                ["gemini-4-hydrogen-medium"]= new ModelPricing { PromptCostPer1M = 0.15, CompCostPer1M = 0.60 },
+                ["gemini-4-hydrogen-low"]   = new ModelPricing { PromptCostPer1M = 0.15, CompCostPer1M = 0.60 },
+                ["gemini-4-hydrogen"]       = new ModelPricing { PromptCostPer1M = 0.15, CompCostPer1M = 0.60 },
+                ["Gemini 4 Hydrogen"]       = new ModelPricing { PromptCostPer1M = 0.15, CompCostPer1M = 0.60 },
+                ["gemini-pro-orchestrator"]       = new ModelPricing { PromptCostPer1M = 1.00, CompCostPer1M = 4.00 },
+                ["gemini-pro-orchestrator-neon"]  = new ModelPricing { PromptCostPer1M = 1.00, CompCostPer1M = 4.00 },
+                ["gemini-pro-orchestrator-argon"] = new ModelPricing { PromptCostPer1M = 1.00, CompCostPer1M = 4.00 },
+                ["gemini-orchestrator"]           = new ModelPricing { PromptCostPer1M = 1.00, CompCostPer1M = 4.00 },
+
+                // Google Gemini 3.8, 3.7 & 3.5 Legacy Series
                 ["gemini-3.8-flash"] = new ModelPricing { PromptCostPer1M = 0.10, CompCostPer1M = 0.40 },
                 ["gemini-3.8-flash-cyber"] = new ModelPricing { PromptCostPer1M = 0.10, CompCostPer1M = 0.40 },
                 ["gemini-3.7-flash"] = new ModelPricing { PromptCostPer1M = 0.10, CompCostPer1M = 0.40 },
                 ["gemini-3.7-pro"]   = new ModelPricing { PromptCostPer1M = 1.25, CompCostPer1M = 5.00 },
+                ["gemini-3.5-flash-lite"] = new ModelPricing { PromptCostPer1M = 0.075, CompCostPer1M = 0.30 },
                 ["gemini-3.1-flash-lite-preview"] = new ModelPricing { PromptCostPer1M = 0.075, CompCostPer1M = 0.30 },
                 ["gemini-2.5-flash"] = new ModelPricing { PromptCostPer1M = 0.075, CompCostPer1M = 0.30 },
                 ["gemini-2.5-pro"]   = new ModelPricing { PromptCostPer1M = 1.25, CompCostPer1M = 5.00 },
@@ -40,7 +64,19 @@ namespace Claude4Net.Runtime.Telemetry
                 ["antigravity-flash-lite"]  = new ModelPricing { PromptCostPer1M = 0.075, CompCostPer1M = 0.30 },
                 ["antigravity-deepcoder"]   = new ModelPricing { PromptCostPer1M = 3.00, CompCostPer1M = 15.00 },
 
-                // Anthropic Claude 3.7 & 3.5 Series
+                // Anthropic Claude 5.5 Frontier Series
+                ["claude-opus-5-5-high"]     = new ModelPricing { PromptCostPer1M = 5.00, CompCostPer1M = 25.00, CacheCreationCostPer1M = 6.25, CacheReadCostPer1M = 0.50 },
+                ["claude-opus-5-5-medium"]   = new ModelPricing { PromptCostPer1M = 5.00, CompCostPer1M = 25.00, CacheCreationCostPer1M = 6.25, CacheReadCostPer1M = 0.50 },
+                ["claude-opus-5-5-low"]      = new ModelPricing { PromptCostPer1M = 5.00, CompCostPer1M = 25.00, CacheCreationCostPer1M = 6.25, CacheReadCostPer1M = 0.50 },
+                ["claude-opus-5-5"]          = new ModelPricing { PromptCostPer1M = 5.00, CompCostPer1M = 25.00, CacheCreationCostPer1M = 6.25, CacheReadCostPer1M = 0.50 },
+                ["Claude Opus 5.5"]          = new ModelPricing { PromptCostPer1M = 5.00, CompCostPer1M = 25.00, CacheCreationCostPer1M = 6.25, CacheReadCostPer1M = 0.50 },
+                ["claude-sonnet-5-5-high"]   = new ModelPricing { PromptCostPer1M = 3.00, CompCostPer1M = 15.00, CacheCreationCostPer1M = 3.75, CacheReadCostPer1M = 0.30 },
+                ["claude-sonnet-5-5-medium"] = new ModelPricing { PromptCostPer1M = 3.00, CompCostPer1M = 15.00, CacheCreationCostPer1M = 3.75, CacheReadCostPer1M = 0.30 },
+                ["claude-sonnet-5-5-low"]    = new ModelPricing { PromptCostPer1M = 3.00, CompCostPer1M = 15.00, CacheCreationCostPer1M = 3.75, CacheReadCostPer1M = 0.30 },
+                ["claude-sonnet-5-5"]        = new ModelPricing { PromptCostPer1M = 3.00, CompCostPer1M = 15.00, CacheCreationCostPer1M = 3.75, CacheReadCostPer1M = 0.30 },
+                ["Claude Sonnet 5.5"]        = new ModelPricing { PromptCostPer1M = 3.00, CompCostPer1M = 15.00, CacheCreationCostPer1M = 3.75, CacheReadCostPer1M = 0.30 },
+
+                // Anthropic Claude 3.7 & 3.5 Legacy Series
                 ["claude-3-7-sonnet"] = new ModelPricing { PromptCostPer1M = 3.00, CompCostPer1M = 15.00, CacheCreationCostPer1M = 3.75, CacheReadCostPer1M = 0.30 },
                 ["claude-3-7-opus"]   = new ModelPricing { PromptCostPer1M = 15.00, CompCostPer1M = 75.00, CacheCreationCostPer1M = 18.75, CacheReadCostPer1M = 1.50 },
                 ["claude-3-5-sonnet"] = new ModelPricing { PromptCostPer1M = 3.00, CompCostPer1M = 15.00, CacheCreationCostPer1M = 3.75, CacheReadCostPer1M = 0.30 },

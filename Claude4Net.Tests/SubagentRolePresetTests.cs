@@ -198,12 +198,12 @@ namespace Claude4Net.Tests
         }
 
         [Theory]
-        [InlineData("AGY-Worker", "alibaba", "qwen3.8-max")]
-        [InlineData("Terukirdo-Plan", "gemini", "gemini-3.1-pro-high")]
-        [InlineData("First-Reviewer", "gemini", "gemini-3.8-flash-high")]
-        [InlineData("Tech-Expert", "gemini", "gemini-3.1-pro-high")]
-        [InlineData("Universal-Final-Controller", "gemini", "gemini-3.8-flash-high")]
-        [InlineData("Final-Approach-Control", "gemini", "gemini-3.8-flash-high")]
+        [InlineData("AGY-Worker", "gemini", "gemini-4-carbon-high")]
+        [InlineData("Terukirdo-Plan", "gemini", "gemini-4-carbon-high")]
+        [InlineData("First-Reviewer", "gemini", "gemini-4-hydrogen-high")]
+        [InlineData("Tech-Expert", "gemini", "gemini-4-carbon-high")]
+        [InlineData("Universal-Final-Controller", "gemini", "gemini-4-hydrogen-high")]
+        [InlineData("Final-Approach-Control", "gemini", "gemini-4-hydrogen-high")]
         public void Presets_Have_Correct_Default_Dynamic_Provider_And_Model_Routing(string role, string expectedProvider, string expectedModel)
         {
             var preset = SubagentRolePresets.TryGetPreset(role);
@@ -223,8 +223,8 @@ namespace Claude4Net.Tests
                 Name = "DevWorker",
                 Role = SubagentRolePresets.AgyWorker
             });
-            Assert.Equal("alibaba", workerActor.Descriptor.Provider);
-            Assert.Equal("qwen3.8-max", workerActor.Descriptor.Model);
+            Assert.Equal("gemini", workerActor.Descriptor.Provider);
+            Assert.Equal("gemini-4-carbon-high", workerActor.Descriptor.Model);
 
             var reviewerActor = engine.Spawn(new SubagentActorDescriptor
             {
@@ -232,7 +232,7 @@ namespace Claude4Net.Tests
                 Role = SubagentRolePresets.FirstReviewer
             });
             Assert.Equal("gemini", reviewerActor.Descriptor.Provider);
-            Assert.Equal("gemini-3.8-flash-high", reviewerActor.Descriptor.Model);
+            Assert.Equal("gemini-4-hydrogen-high", reviewerActor.Descriptor.Model);
 
             // Explicit override preserves user-specified provider/model
             var customActor = engine.Spawn(new SubagentActorDescriptor
@@ -251,6 +251,7 @@ namespace Claude4Net.Tests
         [InlineData("Alibaba", "gemini")]
         [InlineData("gemini", "alibaba")]
         [InlineData("gemini-cli", "alibaba")]
+        [InlineData("antigravity-cli", "alibaba")]
         [InlineData("claude", "ollama")]
         [InlineData("unknown", "ollama")]
         [InlineData(null, "ollama")]

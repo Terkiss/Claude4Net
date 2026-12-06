@@ -1,31 +1,38 @@
 [
   {
+    "filepath": ".agents/skills/agent-legion/SKILL.md",
+    "filename": "SKILL.md",
+    "name": "agent-legion",
+    "description": "STRICT SLASH-COMMAND ONLY (/agent-legion or /legion). Autonomous 3-Tier Octa-Ralph Agent Legion skill where the Legion Commander spawns and manages up to 8 concurrent Ralph Orchestrator instances, each operating its own subordinate workers and verification agents with Peer Tactical Radio coordination. NEVER trigger via natural language conversation.",
+    "content_hash": "47c4ad7757625135a0eea1c5d1751240"
+  },
+  {
     "filepath": ".agents/skills/agent-tool-builder/SKILL.md",
     "filename": "SKILL.md",
     "name": "agent-tool-builder",
-    "description": "Tools are how AI agents interact with the world. A well-designed tool is the difference between an agent that works and one that hallucinates, fails silently, or costs 10x more tokens than necessary.  This skill covers tool design from schema to error handling. JSON Schema best practices, description writing that actually helps the LLM, validation, and the emerging MCP standard that's becoming the lingua franca for AI tools.  Key insight: Tool descriptions are more important than tool implementa",
-    "content_hash": "f58f0e30d92e51a3575efbcc603a09fd"
+    "description": "Tools are how AI agents interact with the world. A well-designed tool is the difference between an agent that works and one that hallucinates, fails silently, or costs 10x more tokens than necessary. This skill covers tool design from schema to error handling: JSON Schema best practices, description writing that actually helps the LLM, validation, and the MCP standard for AI tools. Key insight: Tool descriptions are more important than tool implementations.",
+    "content_hash": "d4c4c5c259d9be4b82a303f299084194"
   },
   {
     "filepath": ".agents/skills/clean-code/SKILL.md",
     "filename": "SKILL.md",
     "name": "clean-code",
     "description": "Pragmatic coding standards - concise, direct, no over-engineering, no unnecessary comments",
-    "content_hash": "457a0f860f8883865a95bb119a7e9fc8"
+    "content_hash": "69107f1893c7c71ef64dcc57fe11b8fd"
   },
   {
     "filepath": ".agents/skills/cluedoc/SKILL.md",
     "filename": "SKILL.md",
     "name": "cluedoc",
-    "description": "Automatically document a codebase as a set of interlinked, visual \"papers\". Use proactively after making code changes to keep the docs in .cluedoc/ in sync — updating the papers for features that were added, changed, or removed — without being asked. Also use when the user explicitly wants to generate or fully re-sync documentation for a repository (monorepo or single-package). Run the `init` command (e.g. \"/cluedoc init\") to bootstrap a new repository: it writes a shallow starter tree of papers and wires a sync-trigger block into the repo's agent-instructions file. Additionally, whenever the user asks a question about how the system works and .cluedoc/ papers exist, append a short \"Reading Guide\" to the answer pointing at the most relevant existing papers to read.",
-    "content_hash": "7f1ef2496ec96776257a8ecbd4279499"
+    "description": ">-",
+    "content_hash": "1458c4ff0d42a3e1877e0251f29a878e"
   },
   {
     "filepath": ".agents/skills/code-reviewer/SKILL.md",
     "filename": "SKILL.md",
     "name": "code-reviewer",
-    "description": "Elite code review expert specializing in modern AI-powered code",
-    "content_hash": "2ea6081e2f26bb40acfd4acacb45a14c"
+    "description": "Elite code review expert specializing in modern AI-powered code analysis, security vulnerabilities, performance optimization, and production reliability. Masters static analysis tools, security scanning, and configuration review with modern production and adversarial verification practices. Use PROACTIVELY for code quality assurance.",
+    "content_hash": "1deb213bd1322bc154960114b243f68c"
   },
   {
     "filepath": ".agents/skills/design-ui/SKILL.md",
@@ -39,21 +46,21 @@
     "filename": "SKILL.md",
     "name": "implement-feature",
     "description": "Implement project code, features, bug fixes, refactors, configuration changes, dependencies, state management, API calls, and UI code while following existing project patterns. Use when requirements are clear enough to edit code; do not use for product planning, UX-only review, architecture decisions, test-only work, or release readiness unless code changes are required.",
-    "content_hash": "326e3109f614d013ed37bc31b45448bf"
+    "content_hash": "8b72442f795dbc6db38424c064fd050e"
   },
   {
     "filepath": ".agents/skills/mcp-builder/SKILL.md",
     "filename": "SKILL.md",
     "name": "mcp-builder",
     "description": "MCP (Model Context Protocol) server building principles.",
-    "content_hash": "3865916369d43b46cca58a7891fed19a"
+    "content_hash": "f83db7cfd76fa65f78d9bb05e2368b8e"
   },
   {
     "filepath": ".agents/skills/multi-agent-conference/SKILL.md",
     "filename": "SKILL.md",
     "name": "multi-agent-conference",
     "description": "Orchestrate structured multi-model, multi-perspective collaborative meetings and adversarial debate roundtables (e.g. Architect, Implementer, Adversary, UX/UI, QA) to resolve complex design dilemmas, synthesize consensus, and author ADRs/specs.",
-    "content_hash": "7c21f0199751eb7eb98031088fa919a2"
+    "content_hash": "22f29fc19192b297b0378dbc236bd548"
   },
   {
     "filepath": ".agents/skills/operate-app/SKILL.md",
@@ -67,7 +74,7 @@
     "filename": "SKILL.md",
     "name": "plan-architecture",
     "description": "Plan or review app/project architecture, module boundaries, API contracts, data models, authentication, authorization, privacy, storage, migrations, security, dependency boundaries, and ADRs. Use when implementation depends on technical structure, API/data/auth decisions, or high-risk privacy/security choices; do not use for straightforward code edits that fit existing architecture.",
-    "content_hash": "a7559df8c9c16e519a81c9447080c19a"
+    "content_hash": "f91bde5fb10f39712f391c5f4b945fb5"
   },
   {
     "filepath": ".agents/skills/plan-product/SKILL.md",
@@ -88,7 +95,7 @@
     "filename": "SKILL.md",
     "name": "prompt-engineering-patterns",
     "description": "Master advanced prompt engineering techniques to maximize LLM performance, reliability, and controllability in production. Use when optimizing prompts, improving LLM outputs, or designing production prompt templates.",
-    "content_hash": "213f515e191aee0218d0f508ca7e8085"
+    "content_hash": "c592958a08bc9e383485d1513c579ae1"
   },
   {
     "filepath": ".agents/skills/sandbox-goal-merge/SKILL.md",
@@ -102,20 +109,41 @@
     "filename": "SKILL.md",
     "name": "self-evolution",
     "description": "Nightly background maintenance skill that uses SkillOpt to automatically harvest logs, evaluate, and optimize agent skills in .agents/skills/. Must only be triggered upon explicit user permission.",
-    "content_hash": "334fddc09754dabd9225b076f8e6fe14"
+    "content_hash": "fa3872ce57be97997dc97cb48d983714"
+  },
+  {
+    "filepath": ".agents/skills/terukirdo-roles/SKILL.md",
+    "filename": "SKILL.md",
+    "name": "terukirdo-roles",
+    "description": ">-",
+    "content_hash": "50c9981dd59cb1be53cf634b1ed37b9f"
   },
   {
     "filepath": ".agents/skills/ui-visual-validator/SKILL.md",
     "filename": "SKILL.md",
     "name": "ui-visual-validator",
-    "description": "Rigorous visual validation expert specializing in UI testing,",
-    "content_hash": "e706a4a88bc6e8954a9b94b9c0226efc"
+    "description": "Rigorous visual validation expert specializing in UI testing, design system compliance, and accessibility verification. Masters screenshot analysis, visual regression testing, and component validation. Use PROACTIVELY to verify UI modifications have achieved their intended goals through comprehensive visual analysis.",
+    "content_hash": "713988e6c3bbcf567485f7f53ee1876e"
+  },
+  {
+    "filepath": ".agents/skills/ultimate-make/SKILL.md",
+    "filename": "SKILL.md",
+    "name": "ultimate-make",
+    "description": ">-",
+    "content_hash": "436f4b93a833441dc08f07718b7caab0"
+  },
+  {
+    "filepath": ".agents/skills/universal-crawler/SKILL.md",
+    "filename": "SKILL.md",
+    "name": "universal-crawler",
+    "description": "도메인에 종속되지 않는 합법적·복원력(Resilience) 중심의 범용 웹 데이터 수집 파이프라인을 제공하는 스킬. 공식 API·피드·구조화 문서를 최우선 활용하며, UltimateMake Phase 2의 초심층 웹 리서치나 대규모 기술 문서 수집 시 표준 수집기를 제작/운용할 때 적용한다.",
+    "content_hash": "d281f089ec3aa6a4420513ce2b7a9155"
   },
   {
     "filepath": ".agents/skills/verify-change/SKILL.md",
     "filename": "SKILL.md",
     "name": "verify-change",
     "description": "Add, update, or run project verification, including unit tests, UI component tests, integration tests, snapshot/golden tests, mocks, CI checks, project-specific static analysis, project-specific tests, regression checks, failure triage, and coverage. Use when behavior changes, tests are requested, CI fails, or completion depends on evidence; do not use as the primary skill for designing product/UI/architecture or implementing code unless verification work is needed.",
-    "content_hash": "e5f580a4413130a9d89fd587e8d31afd"
+    "content_hash": "7b8fdd4e76a2f692a3e1d3c06285741e"
   }
 ]

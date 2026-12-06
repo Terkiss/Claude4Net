@@ -208,7 +208,7 @@ namespace Claude4Net.Runtime.Services
                     break;
                 case RefinedErrorCategory.RateLimit:
                     prescription.Recommendation = "Rate limit detected. Cool down or switch to alternative model routing.";
-                    prescription.SuggestedModel = "gemini-1.5-flash";
+                    prescription.SuggestedModel = "gemini-4-hydrogen-high";
                     prescription.SuggestedPromptAdjustment = "SYSTEM WARNING: Rate Limit hit. Back off and adjust request frequency.";
                     break;
                 case RefinedErrorCategory.ContextLimitOver:

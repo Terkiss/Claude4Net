@@ -68,11 +68,11 @@ def check_acceptance_criteria(content: str) -> tuple[int, list[str]]:
     given_count = len(re.findall(r"\bGiven\b", content, re.IGNORECASE))
     when_count = len(re.findall(r"\bWhen\b", content, re.IGNORECASE))
     then_count = len(re.findall(r"\bThen\b", content, re.IGNORECASE))
-
+    
     total_acs = min(given_count, when_count, then_count)
     if total_acs < 3:
         errors.append(f"Insufficient Acceptance Criteria. Found {total_acs} valid Given-When-Then clauses (Minimum required: 3).")
-
+    
     return total_acs, errors
 
 def check_state_machine_matrix(content: str) -> list[str]:
@@ -87,16 +87,16 @@ def check_research_bundle(research_path: Path) -> list[str]:
     if not research_path.exists():
         errors.append(f"Research bundle does not exist at: {research_path}")
         return errors
-
+    
     content = research_path.read_text(encoding="utf-8")
     if len(content.encode("utf-8")) < 1000:
         errors.append(f"Research bundle is too shallow ({len(content)} bytes). Minimum 1,000 bytes required for deep sweep.")
-
+    
     # Check for external URLs
     urls = re.findall(r"https?://[^\s\)\>]+", content)
     if len(urls) < 3:
         errors.append(f"Research bundle lacks sufficient source citations (Found {len(urls)} URLs, minimum 3 required).")
-
+    
     return errors
 
 def main():
@@ -111,7 +111,7 @@ def main():
         sys.exit(1)
 
     spec_content = spec_path.read_text(encoding="utf-8")
-
+    
     print("=" * 60)
     print(f"🔒 UltimateMake Spec-Lock Validator: {spec_path.name}")
     print("=" * 60)

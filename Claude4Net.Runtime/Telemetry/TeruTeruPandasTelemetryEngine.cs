@@ -42,9 +42,9 @@ namespace Claude4Net.Runtime.Telemetry
             var rand = new Random(42);
             var now = DateTime.UtcNow;
 
-            string[] models = { "antigravity-deepcoder", "claude-3-7-sonnet", "gemini-3.7-pro", "claude-3-5-sonnet", "gemini-2.5-flash" };
-            string[] providers = { "Antigravity", "Anthropic", "Google", "Anthropic", "Google" };
-            string[] modelLabels = { "Antigravity DeepCoder", "Claude 3.7 Sonnet", "Gemini 3.7 Pro", "Claude 3.5 Sonnet", "Gemini 2.5 Flash" };
+            string[] models = { "gemini-4-carbon-high", "gemini-4-neon-high", "claude-sonnet-5-5-high", "qwen3.8-max", "gemini-4-hydrogen-high" };
+            string[] providers = { "Antigravity", "Google", "Anthropic", "Alibaba", "Google" };
+            string[] modelLabels = { "Gemini 4 Carbon", "Gemini 4 Neon", "Claude Sonnet 5.5", "Qwen 3.8 Max", "Gemini 4 Hydrogen" };
             string[] projects = { "Claude4Net-App", "TeruTeruPandas", "Agent-Harness", "OpenCode-Bridge", "Data-Embedding" };
 
             for (int d = 90; d >= 0; d--)
@@ -128,12 +128,12 @@ namespace Claude4Net.Runtime.Telemetry
             {
                 TaskId = "TASK-2026-083",
                 Title = "Release Build Signing & Nuget Package Push",
-                Description = "Sign assemblies with release certificate and publish Claude4Net.SDK v5.4.0.",
+                Description = "Sign assemblies with release certificate and publish Claude4Net.SDK v6.0.0.",
                 RequestedBy = "prepare-release skill",
                 RiskLevel = "Tier 3 - Release & Deploy",
                 TargetEnvironment = "Public Distribution",
                 RequestedAt = now.AddMinutes(-5),
-                DiffSummary = "+ dotnet nuget push bin/Release/Claude4Net.SDK.5.4.0.nupkg",
+                DiffSummary = "+ dotnet nuget push bin/Release/Claude4Net.SDK.6.0.0.nupkg",
                 Status = "Pending"
             };
 
@@ -168,7 +168,7 @@ namespace Claude4Net.Runtime.Telemetry
                 SpanId = "span-03",
                 TraceId = traceId,
                 ParentSpanId = "span-02",
-                ComponentName = "Claude-3.5-Sonnet Call",
+                ComponentName = "Gemini-4-Carbon Call",
                 OperationName = "LLM Stream Generation",
                 StartTimeTicks = traceStart + TimeSpan.FromMilliseconds(48).Ticks,
                 DurationMs = 32.1,

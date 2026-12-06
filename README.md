@@ -13,7 +13,7 @@
   <a href="https://dotnet.microsoft.com/download"><img src="https://img.shields.io/badge/.NET-10.0-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" alt=".NET 10"></a>
   <a href="https://learn.microsoft.com/en-us/dotnet/csharp/"><img src="https://img.shields.io/badge/C%23-13.0-239120?style=for-the-badge&logo=csharp&logoColor=white" alt="C# 13"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge" alt="License: MIT"></a>
-  <a href="https://github.com/Terkiss/Claude4Net/actions"><img src="https://img.shields.io/badge/Tests-1048%20Passed%20(100%25)-brightgreen?style=for-the-badge&logo=githubactions&logoColor=white" alt="Tests"></a>
+  <a href="https://github.com/Terkiss/Claude4Net/actions"><img src="https://img.shields.io/badge/Tests-1250%2B%20Passed%20(100%25)-brightgreen?style=for-the-badge&logo=githubactions&logoColor=white" alt="Tests"></a>
   <a href="https://modelcontextprotocol.io/"><img src="https://img.shields.io/badge/MCP-Native%20Stdio-orange?style=for-the-badge" alt="MCP Ready"></a>
   <a href="https://openai.com/"><img src="https://img.shields.io/badge/OpenAI%20API-Compatible%20Hub-412991?style=for-the-badge&logo=openai&logoColor=white" alt="OpenAI API Compatible"></a>
   <a href="https://alibabacloud.com/"><img src="https://img.shields.io/badge/Alibaba%20Coding%20Plan-Ready-FF6A00?style=for-the-badge&logo=alibabacloud&logoColor=white" alt="Alibaba Ready"></a>
@@ -44,7 +44,7 @@ mindmap
       Zero-Config Local Gateway
     🧠 Multi-Brain Ecosystem
       Alibaba Coding Plan Native Support
-      Claude 3.7 / Gemini 3.7 / GLM-5.2
+      Gemini 4 Carbon / Claude 5.5 / GLM-5.2
       100% Offline Air-Gapped Ollama
     🛠️ Dynamic Skill Forge & Roslyn Synthesizer
       In-Memory C# Roslyn Compilation
@@ -54,14 +54,14 @@ mindmap
       Lumen Split-Pane TUI (Default)
       Cybernetic Web Dashboard :5000
       90-Day Heatmap & Trace Waterfalls
-    👑 Terukirdo Protocol v5.4 & Multi-Agent Conference
+    👑 Terukirdo Protocol v6.0 & Multi-Agent Conference
       Adaptive Risk Tiers (Tier 0~3)
       Structured Multi-Model Roundtable Debate
       Ralph Multi-Agent Autonomous Loop
     🛡️ Enterprise Security & Determinism
       SourceGuard Credential Redaction
       Harness vs Runtime Domain Isolation
-      1,048 / 1,048 Tests 100% Passed
+      1,250+ Automated Tests Passed
 ```
 
 ### 1. 🚀 Blazing Fast .NET 10 Native Performance (Zero Python Overhead)
@@ -75,7 +75,7 @@ mindmap
 
 ### 3. 🧠 Alibaba Coding Plan & Global Multi-Brain Matrix
 * **Official Alibaba Coding Plan Integration**: Full native support for Alibaba Cloud Token Plan models (`qwen3.8-max`, `qwen3.7-plus`, `qwen3.6-flash`, `wan2.7-image`, `happyhorse-1.1`, `deepseek-v4-pro`, `glm-5.2`).
-* **Zero Vendor Lock-In**: Seamlessly hot-swap across Anthropic Claude 3.7 Sonnet Thinking, Google Gemini 3.7 Pro, Zhipu GLM-5.2, and local offline Ollama models with a single `/model` command.
+* **Zero Vendor Lock-In**: Seamlessly hot-swap across Google Gemini 4 Carbon / Neon / Hydrogen, Anthropic Claude Opus/Sonnet 5.5, Zhipu GLM-5.2, and local offline Ollama models with a single `/model` command.
 
 ### 4. 🛠️ Dynamic Roslyn Skill Forge & Self-Evolution (`/skills`)
 * **In-Memory C# Roslyn Compilation**: Synthesize, test, and hot-reload dynamic C# tools and Markdown agent skills directly at runtime with zero restart.
@@ -86,15 +86,15 @@ mindmap
 * **Lumen Interactive TUI (Default)**: Frame-buffered split-pane view separating live chat history and multi-line prompt editing, real-time AI Thought cells, and inline approval dialogs.
 * **TeruTeruPandas Real-Time Web Control Plane**: 90-day GitHub-style token activity heatmaps, 24-hour hourly token drill-downs, distributed trace waterfalls, and live two-way web approval queues.
 
-### 6. 👑 Terukirdo Protocol v5.4 & Multi-Agent Conference Skill
-* **Multi-Agent Conference & Roundtable (`multi-agent-conference`)**: Structured 5-stage collaborative meetings (Opus 4.6 Macro Architecture ➔ Sonnet 4.6 Surgical Implementation ➔ Gemini 3.1 Pro High Adversarial Red Teaming ➔ Gemini 3.7 Flash Universal Gatekeeper) to resolve complex architectural trade-offs into formal ADRs.
+### 6. 👑 Terukirdo Protocol v6.0 & Multi-Agent Conference Skill
+* **Multi-Agent Conference & Roundtable (`multi-agent-conference`)**: Structured 5-stage collaborative meetings (Claude Opus 5.5 Macro Architecture ➔ Claude Sonnet 5.5 Surgical Implementation ➔ Gemini 4 Carbon / Hydrogen XHigh Adversarial Red Teaming ➔ Gemini 4 Hydrogen Universal Gatekeeper) to resolve complex architectural trade-offs into formal ADRs.
 * **Adaptive Risk Tiers (Tier 0 ~ Tier 3)**: Dynamically routes tasks through Companion (Tier 0), First Reviewer, Tech Expert, and Final Approach Control (Tier 2~3) based on risk factors.
 * **Default-Fail Automated Test Verification (`!verify`)**: Automatically runs non-destructive builds and unit test suites before any code change is accepted.
 
-### 7. 🛡️ Enterprise-Grade Security & 1,048 Tests 100% Pass
+### 7. 🛡️ Enterprise-Grade Security & 1,250+ Automated Tests Pass
 * **SourceGuard & Sandboxed Path Confinement**: Automatic API key and token masking in logs, strict workspace boundary enforcement, and destructive command interception.
 * **Dry-Run Simulation Mode (`/plan`)**: Previews and simulates file modifications before applying them to disk.
-* **Proven Production Reliability**: Verified with **1,048 / 1,048 passing automated test cases** (0 failures, 0 regressions).
+* **Proven Production Reliability**: Verified with **1,250+ passing automated test cases** (`0` C# & Node test failures, `0` warnings).
 
 ---
 
@@ -102,7 +102,7 @@ mindmap
 
 **Claude4Net** is an enterprise-grade, high-performance open-source AI agent runtime and **Universal Multi-Brain Orchestrator** built on **.NET 10** and **C# 13**.
 
-From 100% offline local LLMs to top-tier cloud reasoning models (Gemini 3.7 Thinking, Claude Sonnet Thinking, Alibaba Qwen 3.8 Max), Claude4Net bridges intelligence with local execution environments through an event-sourced CQRS architecture, defensive path-confinement sandboxes, native Stdio Model Context Protocol (MCP), a real-time Blazor dashboard, and a built-in **OpenAI-Compatible API Server** for **OpenCode, Hermes, Cursor, and Roo Code**.
+From 100% offline local LLMs to top-tier cloud reasoning models (Gemini 4 Carbon / Neon / Hydrogen, Claude Opus/Sonnet 5.5, Alibaba Qwen 3.8 Max), Claude4Net bridges intelligence with local execution environments through an event-sourced CQRS architecture, defensive path-confinement sandboxes, native Stdio Model Context Protocol (MCP), a real-time Blazor dashboard, and a built-in **OpenAI-Compatible API Server** for **OpenCode, Hermes, Cursor, and Roo Code**.
 
 > [!TIP]
 > **100% Air-Gapped & Zero Data Egress**: Claude4Net pairs seamlessly with local **Ollama** models out of the box, providing a private, secure developer experience in completely disconnected environments.
@@ -116,7 +116,7 @@ From 100% offline local LLMs to top-tier cloud reasoning models (Gemini 3.7 Thin
 | 🌐 **Universal OpenAI API Bridge** | Standard OpenAI REST endpoints (`:7836`) for OpenCode, Hermes, Cursor, Roo Code | Harness Thinking models in any IDE instantly |
 | 🧠 **Alibaba & Multi-Provider Matrix** | Alibaba Coding Plan (Qwen 3.8/Wan/HappyHorse), Claude, Gemini, GLM, Ollama | Instant hot-swapping via `/model` and `/login` |
 | 🛠️ **Dynamic Skill Forge & Roslyn** | In-memory C# tool synthesis, 5-layer path sanitization, and web management (`:5000/skills`) | Extensible dynamic capabilities with zero server restart |
-| 🏛️ **Multi-Agent Conference** | 5-stage multi-model debate roundtable (Opus, Sonnet, Gemini Pro, Flash) | Zero-defect architectural synthesis & formal ADR generation |
+| 🏛️ **Multi-Agent Conference** | 5-stage multi-model debate roundtable (Claude 5.5, Gemini 4 Carbon, Hydrogen) | Zero-defect architectural synthesis & formal ADR generation |
 | 🎯 **Autonomous Goal Loop** | Goal-driven autonomous execution loop (`!goal`, `!coordinate`) with adaptive remediation | Unattended multi-step development & automated verification |
 | 🛡️ **Defensive Guardrails** | Strict path confinement, destructive command interceptors, SourceGuard masking | Enterprise data integrity & zero accidental data loss |
 | 🔌 **Native Protocols** | Stdio MCP (Model Context Protocol) & LSP (Language Server Protocol) | Standardized tool ecosystem & rich code intelligence |
@@ -155,9 +155,9 @@ flowchart TB
     subgraph Provider_Layer ["🧠 Multi-Brain Provider Hub (LLM Providers)"]
         PROV_REG["ProviderRegistry & Factory"]
         ALIBABA_PLAN["Alibaba Coding Plan (Qwen 3.8 Max / Wan 2.7 / HappyHorse / DeepSeek-V4)"]
-        AGY_THINK["Google Antigravity Thinking Engine (Gemini 3.7 / Claude Sonnet / GPT-OSS)"]
-        GEMINI_NATIVE["Google Gemini Official API (Gemini 3.7 Flash / 3.1 Pro)"]
-        ANTHROPIC_NATIVE["Anthropic Official API (Claude 3.7 Sonnet / 3.5 Haiku)"]
+        AGY_THINK["Google Antigravity Thinking Engine (Gemini 4 Carbon / Neon / Hydrogen / Claude 5.5)"]
+        GEMINI_NATIVE["Google Gemini Official API (Gemini 4 Carbon / Neon / Hydrogen)"]
+        ANTHROPIC_NATIVE["Anthropic Official API (Claude Opus 5.5 / Sonnet 5.5)"]
         GLM_NATIVE["Zhipu GLM-5.2 / GLM-4 Official API"]
         OLLAMA_LOCAL["Local Ollama Engine (Qwen2.5-Coder / Llama 3.3 / DeepSeek-R1)"]
     end
@@ -233,16 +233,16 @@ When solving complex design trade-offs, Claude4Net orchestrates a structured 5-s
        │
        ▼
 [Stage 2: Independent Proposals (Round 1)]
-       │ (Opus 4.6 Macro Architect + Sonnet 4.6 Implementer)
+       │ (Claude Opus 5.5 Macro Architect + Claude Sonnet 5.5 Implementer)
        ▼
 [Stage 3: Cross-Critique & Red Teaming (Round 2)]
-       │ (Gemini 3.1 Pro High Adversarial Penetration Audit)
+       │ (Gemini 4 Carbon / Hydrogen XHigh Adversarial Penetration Audit)
        ▼
 [Stage 4: Consensus Synthesis & ADR (Round 3)]
        │ (Terukirdo Moderator drafts unified Architecture Decision Record)
        ▼
 [Stage 5: Master Review & Actionable Handoff]
-       │ (Gemini 3.7 Flash Universal Gatekeeper verification -> Master approval)
+       │ (Gemini 4 Hydrogen Universal Gatekeeper verification -> Master approval)
        ▼
 [Execution via implement-feature]
 ```
@@ -266,9 +266,9 @@ Claude4Net delivers both a modern terminal user interface and an interactive web
 | Provider Identifier | Lineup (2026 Releases) | Protocol / Transport | Highlights |
 | :--- | :--- | :--- | :--- |
 | **`qwen/*`**, **`alibaba/*`** | `qwen3.8-max`, `qwen3.7-plus`, `qwen3.6-flash`, `deepseek-v4-pro`, `glm-5.2` | Alibaba Coding Plan API (SSE) | Alibaba Cloud official coding plan, multimodal & deep reasoning |
-| **`antigravity/*`** | `gemini-3.8-flash-high`, `gemini-3.7-flash-high`, `claude-sonnet-4-6-thinking`, `gpt-oss-120b-high` | Subprocess Stdin IPC Stream | Deep Thinking, unlimited context window, harness skill sync |
-| **`google/*`** | `gemini-3.8-flash`, `gemini-3.7-flash`, `gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.1-pro` | Direct Google REST API (SSE) | Ultra-fast multimodal inference, Google native grounding |
-| **`anthropic/*`** | `claude-3-7-sonnet`, `claude-3-5-sonnet`, `claude-3-5-haiku` | Direct Anthropic REST API | Extended Thinking, gold-standard tool calling, robust code generation |
+| **`antigravity/*`** | `gemini-4-carbon-high`, `gemini-4-neon-high`, `gemini-4-hydrogen-high`, `gemini-pro-orchestrator`, `claude-opus-5-5-high`, `claude-sonnet-5-5-high` | Subprocess Stdin IPC Stream | Antigravity CLI v1.5.23 20-slug catalog, Deep Thinking & harness sync |
+| **`google/*`** | `gemini-4-carbon-high`, `gemini-4-neon-high`, `gemini-4-hydrogen-high`, `gemini-3.5-flash-lite`, `gemini-2.5-pro` | Direct Google REST API (SSE) | 2M Carbon context, native `thinkingConfig`, ultra-fast multimodal inference |
+| **`anthropic/*`** | `claude-opus-5-5-high`, `claude-sonnet-5-5-high`, `claude-3-5-sonnet-20241022`, `claude-3-5-haiku-20241022` | Direct Anthropic REST API | Frontier Claude 5.5 reasoning, tool calling, robust code generation |
 | **`glm/*`** | `glm-5.2`, `glm-4-plus`, `glm-4-flash`, `glm-4-air` | Zhipu Open REST API | High concurrency, multi-step reasoning, tool execution |
 | **`ollama/*`** | `qwen2.5-coder`, `llama3.3`, `deepseek-r1` | Local Ollama REST API | 100% offline, local GPU acceleration, zero data egress |
 | **`openai/*`** | Any compatible endpoint (DeepSeek, Groq, vLLM, LocalAI) | OpenAI Chat Completions REST | Universal compatibility, custom Base URLs |
@@ -290,7 +290,7 @@ cd Claude4Net
 # 2. Build solution
 dotnet build Claude4Net.slnx -c Release
 
-# 3. Run full test suite (1,048 / 1,048 passed)
+# 3. Run full test suite (1,250+ automated tests)
 dotnet test
 ```
 
@@ -337,11 +337,14 @@ Claude4Net serves standard OpenAI REST API endpoints (`http://127.0.0.1:7836/v1`
         "qwen/qwen3.8-max": {
           "name": "Alibaba Qwen 3.8 Max (Coding Plan)"
         },
-        "antigravity/gemini-3.8-flash-high": {
-          "name": "Gemini 3.8 Flash (High Thinking)"
+        "antigravity/gemini-4-carbon-high": {
+          "name": "Gemini 4 Carbon (High)"
         },
-        "antigravity/claude-sonnet-4-6-thinking": {
-          "name": "Claude Sonnet 4.6 (Thinking)"
+        "antigravity/gemini-4-neon-high": {
+          "name": "Gemini 4 Neon (High)"
+        },
+        "antigravity/claude-sonnet-5-5-high": {
+          "name": "Claude Sonnet 5.5 (High)"
         }
       }
     }
@@ -352,7 +355,7 @@ Claude4Net serves standard OpenAI REST API endpoints (`http://127.0.0.1:7836/v1`
 ### 2. Hermes & Cursor / Roo Code Settings
 * **API Base URL**: `http://127.0.0.1:7836/v1`
 * **API Key**: Any placeholder string or environment variable
-* **Model ID**: `qwen/qwen3.8-max` or `antigravity/claude-sonnet-4-6-thinking`
+* **Model ID**: `antigravity/gemini-4-carbon-high`, `antigravity/claude-sonnet-5-5-high`, or `qwen/qwen3.8-max`
 
 ### 3. OpenAI-Compatible Image Generation & Editing API (`/v1/images/*`)
 * **Text-to-Image / Img2Img**: `POST http://127.0.0.1:7836/v1/images/generations`
@@ -395,7 +398,7 @@ Claude4Net provides intuitive Slash (`/`) and Bang (`!`) commands:
 Claude4Net is built under strict enterprise quality verification:
 
 * **Build Integrity**: .NET 10 Release build with `0 Errors, 0 Warnings`.
-* **Unit & Integration Suite**: **1,048 / 1,048 Tests 100% Pass** (0 regressions, 0 skips).
+* **Unit & Integration Suite**: **1,250+ Automated Tests Passing** (`0` C# & Node test failures, `0` compiler warnings).
 * **Black-Box SDK Verification**: Full compliance verified with official OpenAI .NET, Python, and Node.js SDKs.
 * **Security Guardrails**: Strict path-traversal prevention, SSRF filtering, and plaintext egress blocks.
 

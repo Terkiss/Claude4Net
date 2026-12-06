@@ -36,11 +36,11 @@ namespace Claude4Net.Tests
         [Fact]
         public void GeminiCliProvider_Normalizes_Gemini38FlashModels()
         {
-            Assert.Equal("Gemini 3.8 Flash (High)", Claude4Net.Api.GeminiCliProvider.NormalizeAgyModel("gemini-3.8-flash-high"));
-            Assert.Equal("Gemini 3.8 Flash (High)", Claude4Net.Api.GeminiCliProvider.NormalizeAgyModel("antigravity/gemini-3.8-flash-high"));
-            Assert.Equal("Gemini 3.8 Flash (Medium)", Claude4Net.Api.GeminiCliProvider.NormalizeAgyModel("gemini-3.8-flash-medium"));
-            Assert.Equal("Gemini 3.8 Flash (Low)", Claude4Net.Api.GeminiCliProvider.NormalizeAgyModel("gemini-3.8-flash-low"));
-            Assert.Equal("Gemini 3.8 Flash (High)", Claude4Net.Api.GeminiCliProvider.NormalizeAgyModel("gemini-3.8-flash"));
+            Assert.Equal("gemini-4-hydrogen-high", Claude4Net.Api.GeminiCliProvider.NormalizeAgyModel("gemini-3.8-flash-high"));
+            Assert.Equal("gemini-4-hydrogen-high", Claude4Net.Api.GeminiCliProvider.NormalizeAgyModel("antigravity/gemini-3.8-flash-high"));
+            Assert.Equal("gemini-4-hydrogen-medium", Claude4Net.Api.GeminiCliProvider.NormalizeAgyModel("gemini-3.8-flash-medium"));
+            Assert.Equal("gemini-4-hydrogen-low", Claude4Net.Api.GeminiCliProvider.NormalizeAgyModel("gemini-3.8-flash-low"));
+            Assert.Equal("gemini-4-hydrogen-high", Claude4Net.Api.GeminiCliProvider.NormalizeAgyModel("gemini-3.8-flash"));
         }
 
         [Fact]

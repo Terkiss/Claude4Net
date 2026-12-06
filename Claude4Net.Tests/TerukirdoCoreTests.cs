@@ -178,10 +178,10 @@ namespace Claude4Net.Tests
             Directory.CreateDirectory(tempDir);
             try
             {
-                // Create Terukirdo_Protocol_v5.6.md in root
-                File.WriteAllText(Path.Combine(tempDir, "Terukirdo_Protocol_v5.6.md"), "# Terukirdo Protocol v5.6");
+                // Create Terukirdo_Protocol_v6.1.md in root (elevates above Embedded Core v6.0)
+                File.WriteAllText(Path.Combine(tempDir, "Terukirdo_Protocol_v6.1.md"), "# Terukirdo Protocol v6.1");
                 string resolved = TerukirdoOrchestrator.ResolveProtocolVersion(tempDir);
-                Assert.Equal("v5.6", resolved);
+                Assert.Equal("v6.1", resolved);
             }
             finally
             {

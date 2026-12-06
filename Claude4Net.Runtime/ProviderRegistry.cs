@@ -37,8 +37,8 @@ namespace Claude4Net.Runtime
                 TransportKind = "anthropic",
                 DefaultModels = new ProviderDefaultModels
                 {
-                    Small = "claude-3-5-haiku-20241022",
-                    Large = "claude-3-5-sonnet-20241022"
+                    Small = "claude-sonnet-5-5-medium",
+                    Large = "claude-opus-5-5-high"
                 },
                 Capabilities = new ProviderCapabilities
                 {
@@ -71,8 +71,8 @@ namespace Claude4Net.Runtime
                 TransportKind = "gemini-native",
                 DefaultModels = new ProviderDefaultModels
                 {
-                    Small = "gemini-2.0-flash",
-                    Large = "gemini-1.5-pro"
+                    Small = "gemini-4-hydrogen-high",
+                    Large = "gemini-4-carbon-high"
                 },
                 Capabilities = new ProviderCapabilities
                 {
@@ -97,7 +97,7 @@ namespace Claude4Net.Runtime
                     RoutingCategory.VisualEngineering,
                     RoutingCategory.CheapUtility
                 },
-                ContextWindowSize = 1_000_000
+                ContextWindowSize = 2_000_000
             });
 
             Register(new ProviderDescriptor
@@ -288,8 +288,8 @@ namespace Claude4Net.Runtime
                 TransportKind = "cli",
                 DefaultModels = new ProviderDefaultModels
                 {
-                    Small = "gemini-2.0-flash",
-                    Large = "gemini-3.1-pro"
+                    Small = "gemini-4-hydrogen-high",
+                    Large = "gemini-4-carbon-high"
                 },
                 Capabilities = new ProviderCapabilities
                 {
@@ -310,7 +310,7 @@ namespace Claude4Net.Runtime
                 {
                     RoutingCategory.CheapUtility
                 },
-                ContextWindowSize = 1_000_000
+                ContextWindowSize = 2_000_000
             });
 
             Register(new ProviderDescriptor
@@ -320,8 +320,8 @@ namespace Claude4Net.Runtime
                 TransportKind = "cli",
                 DefaultModels = new ProviderDefaultModels
                 {
-                    Small = "gemini-3.8-flash-high",
-                    Large = "gemini-3.1-pro-high"
+                    Small = "gemini-4-hydrogen-high",
+                    Large = "gemini-4-carbon-high"
                 },
                 Capabilities = new ProviderCapabilities
                 {
@@ -346,7 +346,7 @@ namespace Claude4Net.Runtime
                     RoutingCategory.LocalPrivate,
                     RoutingCategory.CheapUtility
                 },
-                ContextWindowSize = 1_000_000
+                ContextWindowSize = 2_000_000
             });
         }
 

@@ -45,8 +45,6 @@ description: Plan or review app/project architecture, module boundaries, API con
 ## Decision Rules
 
 - cross-cutting 결정은 구현 전에 명시한다.
-- **[Harness vs Application Architecture Boundary Pattern]**: AI 에이전트 개발 하네스(`.agents/`, `~/.gemini/`)와 제품 런타임(`.claude4net/`, `~/.claude4net/`) 간의 아키텍처 경계를 엄격히 분리한다. 제품 내부의 플러그인, 스킬, 설정 시스템은 하네스 디렉터리에 종속되지 않고 독립적인 런타임 저장소를 가져야 한다.
-- **[2-Tier Protocol Auto-Elevation & Embedded Fallback Pattern]**: 에이전트/시스템 프로토콜은 파일 부재 시 런타임 내장(Embedded Core) 기본값으로 즉시 동작해야 하며, 워크스페이스나 전역 설정에서 상위 버전(`v5.5`, `v6.0`) 파일이 발견되면 바이너리 재컴파일 없이 동적으로 상위 버전을 최우선 승격(Auto-Elevation) 및 주입해야 한다.
 - API, 데이터, 권한 변경은 제품 요구와 추적 가능해야 한다.
 - 인증, 권한, 개인정보, 삭제, migration, secret/credential은 high-risk로 다룬다.
 - migration이나 데이터 삭제는 rollback 또는 recovery 기준 없이 완료로 보지 않는다.

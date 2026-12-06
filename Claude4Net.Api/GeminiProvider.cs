@@ -48,8 +48,8 @@ namespace Claude4Net.Api
 
         /// <summary>
         /// Gets the maximum context window size dynamically resolved from the active model.
-        /// Gemini Pro (1.5 / 2.0 / 2.5): 2,000,000 (2M) tokens
-        /// Gemini Flash (1.5 / 2.0 / 2.5 / 8B): 1,000,000 (1M) tokens
+        /// Gemini 4 Carbon &amp; Gemini Pro (1.5 / 2.0 / 2.5 / 3.x): 2,000,000 (2M) tokens
+        /// Gemini 4 Neon / Hydrogen &amp; Gemini Flash: 1,000,000 (1M) tokens
         /// Gemini 1.0 Pro: 32,768 tokens
         /// </summary>
         public int ContextLimit => ResolveGeminiContextLimit(AppState.ActiveModel);
@@ -57,10 +57,10 @@ namespace Claude4Net.Api
         public static int ResolveGeminiContextLimit(string? model)
         {
             if (string.IsNullOrWhiteSpace(model)) return 1_000_000;
-            string lower = model.ToLowerInvariant();
+            string lower = model.Trim().ToLowerInvariant();
             if (lower.Contains("1.0") || lower == "gemini-pro") return 32_768;
-            if (lower.Contains("pro")) return 2_000_000;
-            if (lower.Contains("flash")) return 1_000_000;
+            if (lower.Contains("carbon") || lower.Contains("pro")) return 2_000_000;
+            if (lower.Contains("neon") || lower.Contains("hydrogen") || lower.Contains("flash")) return 1_000_000;
             return 1_000_000;
         }
 
@@ -224,17 +224,27 @@ namespace Claude4Net.Api
                 geminiTools.Add(new { function_declarations = declarations });
             }
 
-            string modelId = actualModel.Contains("/") ? actualModel.Split('/').Last() : actualModel;
+            string modelId = (actualModel.Contains("/") ? actualModel.Split('/').Last() : actualModel).Trim();
             var url = $"{BASE_URL}/{modelId}:streamGenerateContent?alt=sse&key={apiKey}";
 
-            // Configure generation settings including thinking model support
+            // Configure generation settings including Gemini 4 / Gemini 3 thinking model support
             object? generationCfg;
-            if (actualModel.Contains("think", StringComparison.OrdinalIgnoreCase) || actualModel.StartsWith("gemini-3", StringComparison.OrdinalIgnoreCase))
+            if (actualModel.Contains("gemini-4", StringComparison.OrdinalIgnoreCase) ||
+                actualModel.StartsWith("gemini-3", StringComparison.OrdinalIgnoreCase) ||
+                modelId.StartsWith("gemini-3", StringComparison.OrdinalIgnoreCase) ||
+                actualModel.Contains("think", StringComparison.OrdinalIgnoreCase))
             {
-                generationCfg = new {
+                string trimmedModel = actualModel.Trim();
+                string thinkingLevel = trimmedModel.EndsWith("-low", StringComparison.OrdinalIgnoreCase)
+                    ? "LOW"
+                    : (trimmedModel.EndsWith("-medium", StringComparison.OrdinalIgnoreCase) || trimmedModel.EndsWith("-med", StringComparison.OrdinalIgnoreCase))
+                        ? "MEDIUM"
+                        : "HIGH";
+                generationCfg = new
+                {
                     maxOutputTokens = 8192,
                     temperature = 0.7,
-                    thinkingConfig = new { thinkingLevel = "HIGH", includeThoughts = true }
+                    thinkingConfig = new { thinkingLevel, includeThoughts = true }
                 };
             }
             else

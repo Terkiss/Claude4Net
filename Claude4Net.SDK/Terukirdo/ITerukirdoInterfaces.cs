@@ -88,8 +88,8 @@ namespace Claude4Net.SDK.Terukirdo
     /// </summary>
     public class ProtocolResolutionResult
     {
-        /// <summary> 활성 프로토콜 버전 (예: v5.4, v5.5) </summary>
-        public string Version { get; set; } = "v5.4";
+        /// <summary> 활성 프로토콜 버전 (예: v6.0, v6.1) </summary>
+        public string Version { get; set; } = "v6.0";
 
         /// <summary> 프로토콜 출처 (내장 코어, 로컬 파일, 전역 파일 등) </summary>
         public string Source { get; set; } = "Embedded Core";

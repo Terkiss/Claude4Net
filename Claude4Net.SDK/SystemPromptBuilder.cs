@@ -29,7 +29,7 @@ namespace Claude4Net.SDK
         {
             var sb = new StringBuilder();
 
-            // 1. 테르키르도 프로토콜 동적 해결 (내장 v5.4 기본 또는 상위 버전 파일 자동 승격)
+            // 1. 테르키르도 프로토콜 동적 해결 (내장 v6.0 기본 또는 상위 버전 파일 자동 승격)
             var resolvedProtocol = _protocolResolver.ResolveProtocol(AppState.CurrentCwd);
             sb.AppendLine(resolvedProtocol.CombinedPromptSection);
 

@@ -533,3 +533,30 @@
   - Single-File Deployment: Refreshed `publish/win-x64-single/Claude4Net.Cli.exe` and `publish/win-x64-single/plugins/Claude4Net.MyPlugins.dll`.
   - Git Check: `git diff --check` and `git diff --cached --check` both exit code 0.
 - Final Approach Control Verdict: APPROVED FOR COMMIT ONLY.
+
+2026-11-02: Claude4Net v2.5 Cleanup & Checkpoint (928ede9) and v3.0 Full CLI Parity (Antigravity agy + Claude Code claude + Codex CLI codex).
+- Phase 1 (v2.5 Cleanup & Checkpoint): Removed temporary patch.cs and scratch/ComputerUseTestApp, added [Pp]ublish/ and scratch/ to .gitignore, normalized UTF-8 encodings, resolved all 54 build warnings (CA1416, NU1903, NU1701, CS8625), verified 236/236 regression tests, published win-x64-single, and created local checkpoint commit 928ede9.
+- Pillar 1 (CLI Flags & Headless/Streaming Mode): Added -p/--print/--prompt, --output-format <text|json|stream-json>, --input-format <text|stream-json>, -i/--prompt-interactive, -c/--continue, -r/--resume/--conversation, --effort <low|medium|high|max>, --add-dir <dir>, --dangerously-skip-permissions, and claude4net mcp subcommand.
+- Pillar 2 (6 Built-In Tools): Implemented GrepTool, GlobTool, MultiEditTool, ApplyPatchTool, WebFetchTool, WebSearchTool, TodoTool, and BackgroundTaskTool in Claude4Net.Tools and registered in DI, ToolOrchestrator, and SubagentRolePresets.
+- Pillar 3 (Real MCP Stdio Client): Implemented McpStdioTransport (JSON-RPC 2.0 initialize handshake and stdio framing), upgraded McpConfigManager (.claude4net/mcp.json, ~/.claude4net/mcp.json, .mcp.json), and wired /mcp <list|add|remove|reload>.
+- Pillar 4 (Session Auto-Persistence, @file Mentions & Slash Commands): Added conversation.json auto-save/restore in AgentSessionStore & AgentLoop, PromptMentionExpander (@path/to/file attachment), and /compact, /diff, /review, /init, /resume, /sessions, /todo slash commands.
+- Verification: Release build 0 Errors, 0 Warnings; CliParityV3Tests + regression suite 46/46 passed; full CLI/MCP/Permission/Session suite 165/165 passed; win-x64-single published and verified.
+
+
+[2026-12-06T18:18:00+09:00] [GOAL_COMPLETED] [Claude4Net Gemini 4 Carbon Modernization & Terukirdo Protocol v6.0 Context Restructuring]
+- Spec Reference: `docs/specs/gemini4_carbon_modernization.spec.md` (`SPEC-20261206-GEMINI4-CARBON-V6`, `COMPLETED`)
+- Card 1 (Providers, Normalization, Registry, Catalog, CLI `/model`, Pricing & Telemetry):
+  - `Claude4Net.Api/GeminiCliProvider.cs`: Normalized all 20 Antigravity CLI `v1.5.23` models (`gemini-4-carbon-*`, `gemini-4-neon-*`, `gemini-4-hydrogen-*`, `gemini-pro-orchestrator*`, `claude-opus-5-5-*`, `claude-sonnet-5-5-*`) to canonical slugs and deterministically remapped retired `3.x` / `4.6` / `gpt-oss-120b` identifiers.
+  - `Claude4Net.Api/GeminiProvider.cs`: Enabled `thinkingConfig` (`LOW` / `MEDIUM` / `HIGH`, `includeThoughts = true`) for `gemini-4` models, trimmed `modelId`, and resolved `2,000,000` context window for `carbon`/`pro`.
+  - `Claude4Net.Runtime/ProviderRegistry.cs`, `Claude4Net.Runtime/ApiServer/ApiModelCatalog.cs`, `Claude4Net.Commands/Handlers/ProviderCommands.cs`, `Claude4Net.Runtime/Handlers/ProviderCommands.cs`, `Claude4Net.Runtime/Telemetry/PricingEngine.cs`, `TeruTeruPandasTelemetryEngine.cs`, `GeminiTranscriptIngestionEngine.cs`: Synchronized defaults, deterministic catalog route ordering, `/model` pickers, pricing table, and telemetry labels.
+- Card 2 (Global Defaults, 6-Role Presets, Self-Healing, Embedded Protocol v6.0 & Dashboard):
+  - Set `AppState.ActiveModel`, `SettingsManager`, and `SmartRouter` defaults to `gemini-4-carbon-high` and `SelfHealingService` `RateLimit` suggestion to `gemini-4-hydrogen-high`.
+  - Aligned `SubagentRolePresets` 6 roles to Gemini 4 Carbon (`Terukirdo-Plan`, `AGY-Worker`, `Tech-Expert`) + Hydrogen (`First-Reviewer`, `Universal-Final-Controller`, `Final-Approach-Control`) with strict `IsReadOnly` isolation and `antigravity-cli` fallback; guarded null mock histories in `AgentLoop.cs`.
+  - Elevated `TerukirdoProtocolResolver` embedded core to `v6.0` (`(6, 0, 0)`, `EmbeddedProtocolV60` with whitespace-file fallback) and updated Blazor dashboard components (`MainLayout.razor`, `ActivityDock.razor`, `TerukirdoProtocolRibbon.razor`).
+- Card 3 & Card 4 (Tests, P3 Hardening, 4-Tier Memory, Handoff & Multilingual READMEs):
+  - Updated authorized baseline assertions, added `Claude4Net.Tests/Gemini4CarbonModernizationTests.cs`, closed all 5 `P3` review polish items, restructured `MEMORY.md` into the Weighted 4-Tier Memory Architecture, and synchronized `docs/handoff/*` plus `README.md`, `README.ko.md`, and `README.ja.md` (`docs/ebook/**` and `Claude4Net.MyPlugins/ImageEngineTool.cs` preserved untouched).
+- Ralph Loop Verification Gate Verdicts:
+  - `validate_spec_lock.py`: PASS (`exit_code == 0`)
+  - First Reviewer: `PASS` (after 5/5 P3 polish closure)
+  - Tech Expert: `ARCHITECTURALLY ACCEPTABLE`
+  - Universal Final Controller: `PASS` (`dotnet build Claude4Net.slnx -c Release` -> 0 Errors, 0 Warnings; unfiltered test suite -> `1,254 / 1,254` Passed, 0 Failed, 0 Skipped)

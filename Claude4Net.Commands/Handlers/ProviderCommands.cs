@@ -73,48 +73,56 @@ namespace Claude4Net.Commands.Handlers
 
                 if (hasAntigravity)
                 {
-                    modelsMap.Add("[cyan][[Antigravity]][/] Gemini 3.8 Flash (High)", ("antigravity-cli", "Gemini 3.8 Flash (High)"));
-                    modelsMap.Add("[cyan][[Antigravity]][/] Gemini 3.8 Flash (Medium)", ("antigravity-cli", "Gemini 3.8 Flash (Medium)"));
-                    modelsMap.Add("[cyan][[Antigravity]][/] Gemini 3.8 Flash (Low)", ("antigravity-cli", "Gemini 3.8 Flash (Low)"));
-                    modelsMap.Add("[cyan][[Antigravity]][/] Gemini 3.7 Flash (High)", ("antigravity-cli", "Gemini 3.7 Flash (High)"));
-                    modelsMap.Add("[cyan][[Antigravity]][/] Gemini 3.7 Flash (Medium)", ("antigravity-cli", "Gemini 3.7 Flash (Medium)"));
-                    modelsMap.Add("[cyan][[Antigravity]][/] Gemini 3.7 Flash (Low)", ("antigravity-cli", "Gemini 3.7 Flash (Low)"));
-                    modelsMap.Add("[cyan][[Antigravity]][/] Gemini 3.6 Flash (High)", ("antigravity-cli", "Gemini 3.6 Flash (High)"));
-                    modelsMap.Add("[cyan][[Antigravity]][/] Gemini 3.6 Flash (Medium)", ("antigravity-cli", "Gemini 3.6 Flash (Medium)"));
-                    modelsMap.Add("[cyan][[Antigravity]][/] Gemini 3.6 Flash (Low)", ("antigravity-cli", "Gemini 3.6 Flash (Low)"));
-                    modelsMap.Add("[cyan][[Antigravity]][/] Gemini 3.5 Flash (High)", ("antigravity-cli", "Gemini 3.5 Flash (High)"));
-                    modelsMap.Add("[cyan][[Antigravity]][/] Gemini 3.5 Flash (Medium)", ("antigravity-cli", "Gemini 3.5 Flash (Medium)"));
-                    modelsMap.Add("[cyan][[Antigravity]][/] Gemini 3.5 Flash (Low)", ("antigravity-cli", "Gemini 3.5 Flash (Low)"));
-                    modelsMap.Add("[cyan][[Antigravity]][/] Gemini 3.1 Pro (High)", ("antigravity-cli", "Gemini 3.1 Pro (High)"));
-                    modelsMap.Add("[cyan][[Antigravity]][/] Gemini 3.1 Pro (Low)", ("antigravity-cli", "Gemini 3.1 Pro (Low)"));
-                    modelsMap.Add("[cyan][[Antigravity]][/] Claude Sonnet 4.6 (Thinking)", ("antigravity-cli", "Claude Sonnet 4.6 (Thinking)"));
-                    modelsMap.Add("[cyan][[Antigravity]][/] Claude Opus 4.6 (Thinking)", ("antigravity-cli", "Claude Opus 4.6 (Thinking)"));
-                    modelsMap.Add("[cyan][[Antigravity]][/] GPT-OSS 120B (High)", ("antigravity-cli", "GPT-OSS 120B (High)"));
-                    modelsMap.Add("[cyan][[Antigravity]][/] GPT-OSS 120B (Medium)", ("antigravity-cli", "GPT-OSS 120B (Medium)"));
+                    modelsMap.Add("[cyan][[Antigravity]][/] Gemini 4 Carbon (High)", ("antigravity-cli", "gemini-4-carbon-high"));
+                    modelsMap.Add("[cyan][[Antigravity]][/] Gemini 4 Carbon (Medium)", ("antigravity-cli", "gemini-4-carbon-medium"));
+                    modelsMap.Add("[cyan][[Antigravity]][/] Gemini 4 Carbon (Low)", ("antigravity-cli", "gemini-4-carbon-low"));
+                    modelsMap.Add("[cyan][[Antigravity]][/] Gemini 4 Neon (XHigh)", ("antigravity-cli", "gemini-4-neon-xhigh"));
+                    modelsMap.Add("[cyan][[Antigravity]][/] Gemini 4 Neon (High)", ("antigravity-cli", "gemini-4-neon-high"));
+                    modelsMap.Add("[cyan][[Antigravity]][/] Gemini 4 Neon (Medium)", ("antigravity-cli", "gemini-4-neon-medium"));
+                    modelsMap.Add("[cyan][[Antigravity]][/] Gemini 4 Neon (Low)", ("antigravity-cli", "gemini-4-neon-low"));
+                    modelsMap.Add("[cyan][[Antigravity]][/] Gemini 4 Hydrogen (XHigh)", ("antigravity-cli", "gemini-4-hydrogen-xhigh"));
+                    modelsMap.Add("[cyan][[Antigravity]][/] Gemini 4 Hydrogen (High)", ("antigravity-cli", "gemini-4-hydrogen-high"));
+                    modelsMap.Add("[cyan][[Antigravity]][/] Gemini 4 Hydrogen (Medium)", ("antigravity-cli", "gemini-4-hydrogen-medium"));
+                    modelsMap.Add("[cyan][[Antigravity]][/] Gemini 4 Hydrogen (Low)", ("antigravity-cli", "gemini-4-hydrogen-low"));
+                    modelsMap.Add("[cyan][[Antigravity]][/] Orchestrator (Carbon)", ("antigravity-cli", "gemini-pro-orchestrator"));
+                    modelsMap.Add("[cyan][[Antigravity]][/] Orchestrator (Neon)", ("antigravity-cli", "gemini-pro-orchestrator-neon"));
+                    modelsMap.Add("[cyan][[Antigravity]][/] Orchestrator (Argon)", ("antigravity-cli", "gemini-pro-orchestrator-argon"));
+                    modelsMap.Add("[cyan][[Antigravity]][/] Claude Opus 5.5 (High)", ("antigravity-cli", "claude-opus-5-5-high"));
+                    modelsMap.Add("[cyan][[Antigravity]][/] Claude Opus 5.5 (Medium)", ("antigravity-cli", "claude-opus-5-5-medium"));
+                    modelsMap.Add("[cyan][[Antigravity]][/] Claude Opus 5.5 (Low)", ("antigravity-cli", "claude-opus-5-5-low"));
+                    modelsMap.Add("[cyan][[Antigravity]][/] Claude Sonnet 5.5 (High)", ("antigravity-cli", "claude-sonnet-5-5-high"));
+                    modelsMap.Add("[cyan][[Antigravity]][/] Claude Sonnet 5.5 (Medium)", ("antigravity-cli", "claude-sonnet-5-5-medium"));
+                    modelsMap.Add("[cyan][[Antigravity]][/] Claude Sonnet 5.5 (Low)", ("antigravity-cli", "claude-sonnet-5-5-low"));
                 }
 
                 if (hasGemini)
                 {
-                    modelsMap.Add("[yellow][[Google Gemini]][/] gemini-3.8-flash", ("gemini", "gemini-3.8-flash"));
-                    modelsMap.Add("[yellow][[Google Gemini]][/] gemini-3.8-flash-cyber", ("gemini", "gemini-3.8-flash-cyber"));
-                    modelsMap.Add("[yellow][[Google Gemini]][/] gemini-3.7-flash", ("gemini", "gemini-3.7-flash"));
-                    modelsMap.Add("[yellow][[Google Gemini]][/] gemini-3.6-flash", ("gemini", "gemini-3.6-flash"));
-                    modelsMap.Add("[yellow][[Google Gemini]][/] gemini-3.5-flash", ("gemini", "gemini-3.5-flash"));
+                    modelsMap.Add("[yellow][[Google Gemini]][/] gemini-4-carbon-high", ("gemini", "gemini-4-carbon-high"));
+                    modelsMap.Add("[yellow][[Google Gemini]][/] gemini-4-carbon-medium", ("gemini", "gemini-4-carbon-medium"));
+                    modelsMap.Add("[yellow][[Google Gemini]][/] gemini-4-carbon-low", ("gemini", "gemini-4-carbon-low"));
+                    modelsMap.Add("[yellow][[Google Gemini]][/] gemini-4-neon-xhigh", ("gemini", "gemini-4-neon-xhigh"));
+                    modelsMap.Add("[yellow][[Google Gemini]][/] gemini-4-neon-high", ("gemini", "gemini-4-neon-high"));
+                    modelsMap.Add("[yellow][[Google Gemini]][/] gemini-4-neon-medium", ("gemini", "gemini-4-neon-medium"));
+                    modelsMap.Add("[yellow][[Google Gemini]][/] gemini-4-neon-low", ("gemini", "gemini-4-neon-low"));
+                    modelsMap.Add("[yellow][[Google Gemini]][/] gemini-4-hydrogen-xhigh", ("gemini", "gemini-4-hydrogen-xhigh"));
+                    modelsMap.Add("[yellow][[Google Gemini]][/] gemini-4-hydrogen-high", ("gemini", "gemini-4-hydrogen-high"));
+                    modelsMap.Add("[yellow][[Google Gemini]][/] gemini-4-hydrogen-medium", ("gemini", "gemini-4-hydrogen-medium"));
+                    modelsMap.Add("[yellow][[Google Gemini]][/] gemini-4-hydrogen-low", ("gemini", "gemini-4-hydrogen-low"));
                     modelsMap.Add("[yellow][[Google Gemini]][/] gemini-3.5-flash-lite", ("gemini", "gemini-3.5-flash-lite"));
-                    modelsMap.Add("[yellow][[Google Gemini]][/] gemini-3.1-pro", ("gemini", "gemini-3.1-pro"));
                     modelsMap.Add("[yellow][[Google Gemini]][/] gemini-2.5-pro", ("gemini", "gemini-2.5-pro"));
                     modelsMap.Add("[yellow][[Google Gemini]][/] gemini-2.5-flash", ("gemini", "gemini-2.5-flash"));
-                    modelsMap.Add("[yellow][[Google Gemini]][/] gemini-2.0-flash", ("gemini", "gemini-2.0-flash"));
-                    modelsMap.Add("[yellow][[Google Gemini]][/] gemini-2.0-flash-lite", ("gemini", "gemini-2.0-flash-lite"));
-                    modelsMap.Add("[yellow][[Google Gemini]][/] gemini-1.5-pro", ("gemini", "gemini-1.5-pro"));
-                    modelsMap.Add("[yellow][[Google Gemini]][/] gemini-1.5-flash", ("gemini", "gemini-1.5-flash"));
                 }
 
                 if (hasClaude)
                 {
+                    modelsMap.Add("[magenta][[Anthropic Claude]][/] claude-opus-5-5-high", ("claude", "claude-opus-5-5-high"));
+                    modelsMap.Add("[magenta][[Anthropic Claude]][/] claude-opus-5-5-medium", ("claude", "claude-opus-5-5-medium"));
+                    modelsMap.Add("[magenta][[Anthropic Claude]][/] claude-opus-5-5-low", ("claude", "claude-opus-5-5-low"));
+                    modelsMap.Add("[magenta][[Anthropic Claude]][/] claude-sonnet-5-5-high", ("claude", "claude-sonnet-5-5-high"));
+                    modelsMap.Add("[magenta][[Anthropic Claude]][/] claude-sonnet-5-5-medium", ("claude", "claude-sonnet-5-5-medium"));
+                    modelsMap.Add("[magenta][[Anthropic Claude]][/] claude-sonnet-5-5-low", ("claude", "claude-sonnet-5-5-low"));
                     modelsMap.Add("[magenta][[Anthropic Claude]][/] claude-3-5-sonnet-20241022", ("claude", "claude-3-5-sonnet-20241022"));
                     modelsMap.Add("[magenta][[Anthropic Claude]][/] claude-3-5-haiku-20241022", ("claude", "claude-3-5-haiku-20241022"));
-                    modelsMap.Add("[magenta][[Anthropic Claude]][/] claude-3-opus-20240229", ("claude", "claude-3-opus-20240229"));
                 }
 
                 if (hasGlm)
@@ -234,24 +242,84 @@ namespace Claude4Net.Commands.Handlers
             string newModel = args.Trim();
             string detectedProvider = AppState.ActiveProvider;
 
-            if (AppState.ActiveProvider == "gemini-cli")
+            if (AppState.ActiveProvider == "gemini-cli" &&
+                !newModel.StartsWith("antigravity/", StringComparison.OrdinalIgnoreCase) &&
+                !newModel.StartsWith("agy/", StringComparison.OrdinalIgnoreCase) &&
+                !newModel.StartsWith("google/", StringComparison.OrdinalIgnoreCase) &&
+                !newModel.StartsWith("anthropic/", StringComparison.OrdinalIgnoreCase))
             {
                 detectedProvider = "gemini-cli";
             }
             else
             {
-                if (newModel.StartsWith("claude", StringComparison.OrdinalIgnoreCase) && !newModel.Contains("Thinking")) detectedProvider = "claude";
-                else if (newModel.StartsWith("gemini-2.", StringComparison.OrdinalIgnoreCase) ||
-                         newModel.StartsWith("gemini-1.", StringComparison.OrdinalIgnoreCase)) detectedProvider = "gemini";
+                if (newModel.StartsWith("antigravity/", StringComparison.OrdinalIgnoreCase) ||
+                    newModel.StartsWith("agy/", StringComparison.OrdinalIgnoreCase) ||
+                    newModel.StartsWith("Gemini 4 ", StringComparison.OrdinalIgnoreCase) ||
+                    newModel.StartsWith("Orchestrator (", StringComparison.OrdinalIgnoreCase) ||
+                    newModel.StartsWith("gemini-pro-orchestrator", StringComparison.OrdinalIgnoreCase) ||
+                    newModel.StartsWith("gemini-orchestrator", StringComparison.OrdinalIgnoreCase) ||
+                    newModel.StartsWith("Claude Opus 5.5 (", StringComparison.OrdinalIgnoreCase) ||
+                    newModel.StartsWith("Claude Sonnet 5.5 (", StringComparison.OrdinalIgnoreCase) ||
+                    newModel.StartsWith("Gemini 3.", StringComparison.OrdinalIgnoreCase) ||
+                    newModel.StartsWith("Claude Sonnet 4.", StringComparison.OrdinalIgnoreCase) ||
+                    newModel.StartsWith("Claude Opus 4.", StringComparison.OrdinalIgnoreCase) ||
+                    newModel.StartsWith("claude-sonnet-4-6", StringComparison.OrdinalIgnoreCase) ||
+                    newModel.StartsWith("claude-opus-4-6", StringComparison.OrdinalIgnoreCase) ||
+                    newModel.StartsWith("GPT-OSS", StringComparison.OrdinalIgnoreCase))
+                {
+                    detectedProvider = "antigravity-cli";
+                    newModel = GeminiCliProvider.NormalizeAgyModel(newModel);
+                }
+                else if (newModel.StartsWith("google/", StringComparison.OrdinalIgnoreCase) ||
+                         newModel.StartsWith("gemini-4", StringComparison.OrdinalIgnoreCase) ||
+                         newModel.StartsWith("gemini-3", StringComparison.OrdinalIgnoreCase) ||
+                         newModel.StartsWith("gemini-2.", StringComparison.OrdinalIgnoreCase) ||
+                         newModel.StartsWith("gemini-1.", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (AppState.ActiveProvider.Equals("antigravity-cli", StringComparison.OrdinalIgnoreCase) &&
+                        !newModel.StartsWith("google/", StringComparison.OrdinalIgnoreCase))
+                    {
+                        detectedProvider = "antigravity-cli";
+                        newModel = GeminiCliProvider.NormalizeAgyModel(newModel);
+                    }
+                    else
+                    {
+                        detectedProvider = "gemini";
+                        if (newModel.StartsWith("google/", StringComparison.OrdinalIgnoreCase))
+                        {
+                            newModel = newModel["google/".Length..].Trim();
+                        }
+                    }
+                }
+                else if (newModel.StartsWith("anthropic/", StringComparison.OrdinalIgnoreCase) ||
+                         (newModel.StartsWith("claude", StringComparison.OrdinalIgnoreCase) &&
+                          !newModel.Contains("Thinking", StringComparison.OrdinalIgnoreCase) &&
+                          !newModel.Contains("(")))
+                {
+                    if (newModel.StartsWith("anthropic/", StringComparison.OrdinalIgnoreCase))
+                    {
+                        detectedProvider = "claude";
+                        newModel = newModel["anthropic/".Length..].Trim();
+                    }
+                    else if (AppState.ActiveProvider.Equals("antigravity-cli", StringComparison.OrdinalIgnoreCase) &&
+                             newModel.StartsWith("claude-", StringComparison.OrdinalIgnoreCase) &&
+                             newModel.Contains("-5-5-", StringComparison.OrdinalIgnoreCase) &&
+                             string.IsNullOrEmpty(AuthManager.GetApiKey("claude")) &&
+                             !string.IsNullOrEmpty(AuthManager.GetApiKey("antigravity") ?? AuthManager.GetApiKey("antigravity-cli") ?? AuthManager.GetApiKey("agy")))
+                    {
+                        detectedProvider = "antigravity-cli";
+                        newModel = GeminiCliProvider.NormalizeAgyModel(newModel);
+                    }
+                    else
+                    {
+                        detectedProvider = "claude";
+                    }
+                }
                 else if (newModel.StartsWith("qwen", StringComparison.OrdinalIgnoreCase) ||
                          newModel.StartsWith("deepseek-v4", StringComparison.OrdinalIgnoreCase) ||
                          newModel.StartsWith("wan", StringComparison.OrdinalIgnoreCase) ||
                          newModel.StartsWith("happyhorse", StringComparison.OrdinalIgnoreCase)) detectedProvider = "alibaba";
                 else if (newModel.StartsWith("glm", StringComparison.OrdinalIgnoreCase)) detectedProvider = "glm";
-                else if (newModel.StartsWith("Gemini 3.", StringComparison.OrdinalIgnoreCase) ||
-                         newModel.StartsWith("Claude Sonnet 4.", StringComparison.OrdinalIgnoreCase) ||
-                         newModel.StartsWith("Claude Opus 4.", StringComparison.OrdinalIgnoreCase) ||
-                         newModel.StartsWith("GPT-OSS", StringComparison.OrdinalIgnoreCase)) detectedProvider = "antigravity-cli";
                 else {
                     try {
                         var ollama = sp.GetRequiredService<OllamaProvider>();

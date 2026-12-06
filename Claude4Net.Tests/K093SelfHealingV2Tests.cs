@@ -48,9 +48,9 @@ namespace Claude4Net.Tests
             var prevModel = AppState.ActiveModel;
             try
             {
-                AppState.ActiveModel = "gemini-1.5-pro";
+                AppState.ActiveModel = "gemini-4-carbon-high";
                 var ratePrescription = service.RecommendRecovery(RefinedErrorCategory.RateLimit, "claude", "error");
-                Assert.Equal("gemini-1.5-flash", ratePrescription.SuggestedModel);
+                Assert.Equal("gemini-4-hydrogen-high", ratePrescription.SuggestedModel);
                 Assert.Equal(RetryStrategy.ExponentialBackoff, ratePrescription.RetryPolicy!.Strategy);
             }
             finally

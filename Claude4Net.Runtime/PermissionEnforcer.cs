@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -56,6 +56,16 @@ namespace Claude4Net.Runtime
             CommandRiskAssessment commandRisk)
         {
             var normalizedMode = Normalize(mode);
+            var profile = ActiveProfile;
+            string? activePath = ActivePath.Value;
+
+            if (pathSafety == PathSafetyResult.Outside && !string.IsNullOrEmpty(activePath))
+            {
+                if (profile.AllowedFolders.Any(f => IsPathInsideFolder(activePath, f)))
+                {
+                    pathSafety = PathSafetyResult.Workspace;
+                }
+            }
 
             if (normalizedMode == PermissionMode.DangerFullAccess)
             {
@@ -69,10 +79,7 @@ namespace Claude4Net.Runtime
                 }
             }
 
-            var profile = ActiveProfile;
-
             // 1. Path Safety & Traversal Checks
-            string? activePath = ActivePath.Value;
             if (!string.IsNullOrEmpty(activePath))
             {
                 if (!IsPathAllowed(activePath, profile))

@@ -13,7 +13,7 @@
   <a href="https://dotnet.microsoft.com/download"><img src="https://img.shields.io/badge/.NET-10.0-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" alt=".NET 10"></a>
   <a href="https://learn.microsoft.com/en-us/dotnet/csharp/"><img src="https://img.shields.io/badge/C%23-13.0-239120?style=for-the-badge&logo=csharp&logoColor=white" alt="C# 13"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge" alt="License: MIT"></a>
-  <a href="https://github.com/Terkiss/Claude4Net/actions"><img src="https://img.shields.io/badge/Tests-1048%20Passed%20(100%25)-brightgreen?style=for-the-badge&logo=githubactions&logoColor=white" alt="Tests"></a>
+  <a href="https://github.com/Terkiss/Claude4Net/actions"><img src="https://img.shields.io/badge/Tests-1250%2B%20Passed%20(100%25)-brightgreen?style=for-the-badge&logo=githubactions&logoColor=white" alt="Tests"></a>
   <a href="https://modelcontextprotocol.io/"><img src="https://img.shields.io/badge/MCP-Native%20Stdio-orange?style=for-the-badge" alt="MCP Ready"></a>
   <a href="https://openai.com/"><img src="https://img.shields.io/badge/OpenAI%20API-Compatible%20Hub-412991?style=for-the-badge&logo=openai&logoColor=white" alt="OpenAI API Compatible"></a>
   <a href="https://alibabacloud.com/"><img src="https://img.shields.io/badge/Alibaba%20Coding%20Plan-Ready-FF6A00?style=for-the-badge&logo=alibabacloud&logoColor=white" alt="Alibaba Ready"></a>
@@ -44,7 +44,7 @@ mindmap
       外部プロキシ不要
     🧠 マルチブレインエコシステム
       アリババコーディングプラン完全対応
-      Claude 3.7 / Gemini 3.7 / GLM-5.2
+      Gemini 4 Carbon / Claude 5.5 / GLM-5.2
       100% オフライン Ollama
     🛠️ 動的スキルフォージ ＆ Roslyn合成器
       インメモリ C# Roslyn リアルタイムコンパイル
@@ -54,17 +54,17 @@ mindmap
       Lumen フレームバッファ TUI (標準)
       サイバーネティック Web ダッシュボード :5000
       90日ヒートマップ＆分散トレース
-    👑 テルキルドプロトコル ＆ 多者間会議スキル
+    👑 テルキルドプロトコル v6.0 ＆ 多者間会議スキル
       リスク適応型 Tier 0~3 ルーティング
       構造化された 5段階円卓会議
       Ralph マルチエージェント自律ループ
     🛡️ エンタープライズセキュリティ
       SourceGuard 秘密情報マスキング
       ハーネス vs ランタイムドメイン完全隔離
-      1,048件 全テスト 100% 合格
+      1,250件以上の自動テスト合格
 ```
 
-### 1. 🚀 Pythonオーバーヘッド皆無の極限 .NET 10 ネ이티브 성능
+### 1. 🚀 Pythonオーバーヘッド皆無の極限 .NET 10 ネイティブ性能
 * **Zero Python Overhead**: Python系フレームワーク(LangChain, CrewAI, AutoGen等)特有のGILボトルネック、巨大なメモリリーク、仮想環境依存を完全排除。
 * **超低遅延**: C# 13のSIMDベクトル化演算とロックフリー非同期ストリーミングにより、ミリ秒単位の極めて高速な応答を実現。
 * **単一バイナリ配布**: 依存関係のない1つの実行ファイル(`Claude4Net.Cli.exe`)だけで即座に動作。
@@ -75,7 +75,7 @@ mindmap
 
 ### 3. 🧠 アリババコーディングプラン (Alibaba Coding Plan) ＆ 6大LLMネイティブ対応
 * **2026年最新 Alibaba Coding Plan 公式対応**: `qwen3.8-max`, `qwen3.7-plus`, `qwen3.6-flash`, `wan2.7-image`, `happyhorse-1.1`, `deepseek-v4-pro`, `glm-5.2` を標準搭載。
-* **ベンダーロックイン排除**: Anthropic Claude 3.7 Sonnet Thinking, Google Gemini 3.7 Pro, Zhipu GLM-5.2, ローカル Ollama をコマンド1つ(`/model`)で自由自在に切り替え可能。
+* **ベンダーロックイン排除**: Google Gemini 4 Carbon / Neon / Hydrogen, Anthropic Claude Opus/Sonnet 5.5, Zhipu GLM-5.2, ローカル Ollama をコマンド1つ(`/model`)で自由自在に切り替え可能。
 
 ### 4. 🛠️ 動的 Roslyn スキルフォージ ＆ 自己進化 (`/skills`)
 * **インメモリ C# Roslyn リアルタイムコンパイル**: サーバー再起動なしで C# ツールコードと Markdown エージェントスキルを実行時に動的合成・コンパイル・ホットリロード。
@@ -86,15 +86,15 @@ mindmap
 * **Lumen Interactive TUI (標準モード)**: 会話履歴とプロンプト入力欄を分離したフレームバッファ分割ビュー、リアルタイム思考(Thought)ストリーム、インラインセキュリティ承認ダイアログ。
 * **TeruTeruPandas リアルタイム管理画面**: 90日GitHub風トークン活動ヒートマップ、時間帯別トークン消費分析、分散トレース(Distributed Tracing)ウォーターフォール、双方向リアルタイム承認キュー。
 
-### 6. 👑 テルキルドプロトコル v5.4 ＆ 多者間会議スキル (`multi-agent-conference`)
-* **多者間エージェント円卓会議スキル**: 複数モデル(Opus 4.6 巨視的設計 ➔ Sonnet 4.6 精密実装 ➔ Gemini 3.1 Pro High 敵対的レッドチーム監査 ➔ Gemini 3.7 Flash 最終関税)間の 5段階討議により、欠陥のない合意書(ADR)を自動導出。
+### 6. 👑 テルキルドプロトコル v6.0 ＆ 多者間会議スキル (`multi-agent-conference`)
+* **多者間エージェント円卓会議スキル**: 複数モデル(Claude Opus 5.5 巨視的設計 ➔ Claude Sonnet 5.5 精密実装 ➔ Gemini 4 Carbon / Hydrogen XHigh 敵対的レッドチーム監査 ➔ Gemini 4 Hydrogen 最終管制)間の 5段階討議により、欠陥のない合意書(ADR)を自動導出。
 * **Adaptive Risk Tiers (Tier 0~3)**: 作業リスクに応じて Companion から First Reviewer, Tech Expert, Final Controller までの検証フローを動的に統制。
 * **Default-Fail 自動検証ゲート (`!verify`)**: コード修正時に `dotnet build` と `dotnet test` を読み取り専用サンドボックスで自動実行。
 
-### 7. 🛡️ 堅牢なセキュリティガードレール ＆ 1,048件テスト完全合格
+### 7. 🛡️ 堅牢なセキュリティガードレール ＆ 1,250件以上のテスト合格
 * **SourceGuard ＆ パス隔離**: APIキーやパスワードの自動マスキング、ワークスペース外アクセスの完全防止。
 * **シミュレーションモード (`/plan`)**: 変更を適用する前にドライランで事前シミュレーション。
-* **完全な検証済み品質**: **全 1,048 件のユニット・統合テスト 100% 合格**。
+* **完全な検証済み品質**: **1,250 件以上のユニット・統合テスト合格** (C# および Node テスト失敗 `0`件、コンパイラ警告 `0`件)。
 
 ---
 
@@ -116,7 +116,7 @@ mindmap
 | 🌐 **汎用 OpenAI API ブリッジ** | OpenCode, Hermes, Cursor, Roo Code 用の標準 REST エンドポイント (`:7836`) | 任意の外部 IDE から即座に推論モデルを利用 |
 | 🧠 **アリババ ＆ マルチプロバイダー** | アリババコーディングプラン (Qwen 3.8/Wan/HappyHorse), Claude, Gemini, GLM, Ollama | `/model` および `/login` による 1秒ホットスワップ |
 | 🛠️ **動的スキルフォージ ＆ Roslyn** | インメモリ C# ツール合成、5層パスセキュリティ、Web管理 (`:5000/skills`) | サーバー再起動不要の無限拡張性 |
-| 🏛️ **多者間エージェント円卓会議** | 5段階多者間討議プロトコル (Opus, Sonnet, Gemini Pro, Flash) | 欠陥ゼロのアーキテクチャ合意 ＆ ADR自動生成 |
+| 🏛️ **多者間エージェント円卓会議** | 5段階多者間討議プロトコル (Claude 5.5, Gemini 4 Carbon, Hydrogen) | 欠陥ゼロのアーキテクチャ合意 ＆ ADR自動生成 |
 | 🎯 **自律目標達成ループ** | 自己修復エンジンを備えた目標駆動型自律開発ループ (`!goal`, `!coordinate`) | 無人多段階ソフトウェア開発 ＆ 自動検証 |
 | 🛡️ **堅牢なセキュリティガードレール** | 厳格なパス閉じ込め、破壊的コマンドの事前遮断、SourceGuard マスキング | 完璧なエンタープライズデータ保護 |
 | 🔌 **ネイティブプロトコル対応** | Stdio MCP (Model Context Protocol) および LSP (Language Server Protocol) | 標準化されたツールエコシステム ＆ コードインテリジェンス |
@@ -155,9 +155,9 @@ flowchart TB
     subgraph Provider_Layer ["🧠 マルチブレインプロバイダーハブ (LLM Providers)"]
         PROV_REG["ProviderRegistry & Factory"]
         ALIBABA_PLAN["Alibaba Coding Plan (Qwen 3.8 Max / Wan 2.7 / HappyHorse / DeepSeek-V4)"]
-        AGY_THINK["Google Antigravity Thinking Engine (Gemini 3.7 / Claude Sonnet / GPT-OSS)"]
-        GEMINI_NATIVE["Google Gemini Official API (Gemini 3.7 Flash / 3.1 Pro)"]
-        ANTHROPIC_NATIVE["Anthropic Official API (Claude 3.7 Sonnet / 3.5 Haiku)"]
+        AGY_THINK["Google Antigravity Thinking Engine (Gemini 4 Carbon / Neon / Hydrogen / Claude 5.5)"]
+        GEMINI_NATIVE["Google Gemini Official API (Gemini 4 Carbon / Neon / Hydrogen)"]
+        ANTHROPIC_NATIVE["Anthropic Official API (Claude Opus 5.5 / Sonnet 5.5)"]
         GLM_NATIVE["Zhipu GLM-5.2 / GLM-4 Official API"]
         OLLAMA_LOCAL["Local Ollama Engine (Qwen2.5-Coder / Llama 3.3 / DeepSeek-R1)"]
     end
@@ -233,16 +233,16 @@ Claude4Netは開発者メタハーネスと実行時データ領域の間で**�
        │
        ▼
 [Stage 2: 専門領域別独立提案の発題 (Round 1)]
-       │ (Opus 4.6 首席アーキテクト + Sonnet 4.6 実装エンジニア)
+       │ (Claude Opus 5.5 首席アーキテクト + Claude Sonnet 5.5 実装エンジニア)
        ▼
 [Stage 3: 敵対的交差批判 ＆ 欠陥攻撃 (Round 2)]
-       │ (Gemini 3.1 Pro High 敵対的レッドチーム侵入監査)
+       │ (Gemini 4 Carbon / Hydrogen XHigh 敵対的レッドチーム侵入監査)
        ▼
 [Stage 4: 葛藤調停 ＆ 統合合意書(ADR)作成 (Round 3)]
        │ (テルキルド主宰官が統合アーキテクチャ決定書を策定)
        ▼
 [Stage 5: ご主人様への決裁上程 ＆ 実行委任]
-       │ (Gemini 3.7 Flash 最終検証ゲート審査 -> ご主人様承認)
+       │ (Gemini 4 Hydrogen 最終検証ゲート審査 -> ご主人様承認)
        ▼
 [implement-feature による即時実装着手]
 ```
@@ -265,9 +265,9 @@ Claude4Netは開発者メタハーネスと実行時データ領域の間で**�
 | プロバイダー接頭辞 | 対応モデル (2026年最新) | プロトコル / 転送方式 | 主な特徴 |
 | :--- | :--- | :--- | :--- |
 | **`qwen/*`**, **`alibaba/*`** | `qwen3.8-max`, `qwen3.7-plus`, `qwen3.6-flash`, `deepseek-v4-pro`, `glm-5.2` | Alibaba Coding Plan API (SSE) | アリババクラウド公式コーディングプラン、マルチモーダル＆深層推論 |
-| **`antigravity/*`** | `gemini-3.8-flash-high`, `gemini-3.7-flash-high`, `claude-sonnet-4-6-thinking`, `gpt-oss-120b-high` | サブプロセス Stdin IPC ストリーム | 深層思考(Deep Thinking)、無制限コンテキスト、ハーネススキル連携 |
-| **`google/*`** | `gemini-3.8-flash`, `gemini-3.7-flash`, `gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.1-pro` | Google 公式 REST API (SSE) | 超高速マルチモーダル推論、Google ネイティブ検索グラウンディング |
-| **`anthropic/*`** | `claude-3-7-sonnet`, `claude-3-5-sonnet`, `claude-3-5-haiku` | Anthropic 公式 REST API | 拡張思考(Extended Thinking)、業界最高水準のツール呼び出し能力 |
+| **`antigravity/*`** | `gemini-4-carbon-high`, `gemini-4-neon-high`, `gemini-4-hydrogen-high`, `gemini-pro-orchestrator`, `claude-opus-5-5-high`, `claude-sonnet-5-5-high` | サブプロセス Stdin IPC ストリーム | Antigravity CLI v1.5.23 公式20スラッグ、深層思考＆ハーネス連携 |
+| **`google/*`** | `gemini-4-carbon-high`, `gemini-4-neon-high`, `gemini-4-hydrogen-high`, `gemini-3.5-flash-lite`, `gemini-2.5-pro` | Google 公式 REST API (SSE) | 2M Carbon コンテキスト、`thinkingConfig` 推論ティア、超高速マルチモーダル推論 |
+| **`anthropic/*`** | `claude-opus-5-5-high`, `claude-sonnet-5-5-high`, `claude-3-5-sonnet-20241022`, `claude-3-5-haiku-20241022` | Anthropic 公式 REST API | Claude 5.5 フロンティア推論、業界最高水準のツール呼び出し能力 |
 | **`glm/*`** | `glm-5.2`, `glm-4-plus`, `glm-4-flash`, `glm-4-air` | Zhipu Open REST API | 高並行処理、多段階エージェント推論、堅牢なツール実行 |
 | **`ollama/*`** | `qwen2.5-coder`, `llama3.3`, `deepseek-r1` | Local Ollama REST API | 100% オフライン、ローカル GPU 加速、データ漏洩ゼロ |
 | **`openai/*`** | 任意の互換エンドポイント (DeepSeek, Groq, vLLM, LocalAI) | OpenAI Chat Completions REST | 汎用互換性、カスタム Base URL 対応 |
@@ -289,7 +289,7 @@ cd Claude4Net
 # 2. Releaseビルド
 dotnet build Claude4Net.slnx -c Release
 
-# 3. 全テストの実行 (1,048 / 1,048 合格)
+# 3. 全テストの実行 (1,250+ 合格)
 dotnet test
 ```
 
@@ -336,11 +336,14 @@ Claude4Netは標準 OpenAI REST API エンドポイント(`http://127.0.0.1:7836
         "qwen/qwen3.8-max": {
           "name": "Alibaba Qwen 3.8 Max (Coding Plan)"
         },
-        "antigravity/gemini-3.8-flash-high": {
-          "name": "Gemini 3.8 Flash (High Thinking)"
+        "antigravity/gemini-4-carbon-high": {
+          "name": "Gemini 4 Carbon (High)"
         },
-        "antigravity/claude-sonnet-4-6-thinking": {
-          "name": "Claude Sonnet 4.6 (Thinking)"
+        "antigravity/gemini-4-neon-high": {
+          "name": "Gemini 4 Neon (High)"
+        },
+        "antigravity/claude-sonnet-5-5-high": {
+          "name": "Claude Sonnet 5.5 (High)"
         }
       }
     }
@@ -351,7 +354,7 @@ Claude4Netは標準 OpenAI REST API エンドポイント(`http://127.0.0.1:7836
 ### 2. Hermes ＆ Cursor / Roo Code 設定
 * **API Base URL**: `http://127.0.0.1:7836/v1`
 * **API Key**: 任意の文字列または設定済み環境変数
-* **Model ID**: `qwen/qwen3.8-max` または `antigravity/claude-sonnet-4-6-thinking`
+* **Model ID**: `antigravity/gemini-4-carbon-high`, `antigravity/claude-sonnet-5-5-high` または `qwen/qwen3.8-max`
 
 ### 3. OpenAI 互換画像生成＆編集 API (`/v1/images/*`)
 * **画像生成 (Text-to-Image / Img2Img)**: `POST http://127.0.0.1:7836/v1/images/generations`
@@ -390,7 +393,7 @@ Claude4Netは標準 OpenAI REST API エンドポイント(`http://127.0.0.1:7836
 ## 🧪 品質保証 ＆ ベンチマーク
 
 * **ビルド品質**: .NET 10 Release ビルド `0 Errors, 0 Warnings`.
-* **ユニット・統合テスト**: **1,048 / 1,048 件のテスト 100% 全数合格** (0 回帰, 0 失敗).
+* **ユニット・統合テスト**: **1,250 件以上の自動テスト合格** (C# および Node テスト失敗 `0`件、コンパイラ警告 `0`件).
 * **ブラックボックス SDK 検証**: 公式 OpenAI .NET, Python, Node.js SDK 100% 互換性確認済み.
 * **セキュリティガードレール**: パストラバーサル防止、SSRF 遮断、平文流出防止 100% 実装.
 

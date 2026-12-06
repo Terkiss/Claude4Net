@@ -16,7 +16,7 @@ namespace Claude4Net.Runtime.Telemetry
     }
 
     /// <summary>
-    /// LLM의 스트리밍 출력에서 Thinking/Reasoning 토큰(Claude 3.7 Thinking, DeepSeek R1, Gemini 3.7 Thoughts 등)과
+    /// LLM의 스트리밍 출력에서 Thinking/Reasoning 토큰(Gemini 4 Carbon/Neon/Hydrogen Thoughts, Claude 5.5 Thinking, DeepSeek R1 등)과
     /// 최종 본문 텍스트를 실시간으로 분리하여 각각의 전용 채널로 디스패치하는 정규화 분기 엔진입니다.
     /// </summary>
     public class ThinkingStreamSplitter

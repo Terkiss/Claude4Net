@@ -59,7 +59,7 @@ namespace Claude4Net.Cli.Ui
         /// <summary>
         /// Starts the interactive Lumen CLI loop.
         /// </summary>
-        public async Task RunAsync(CancellationToken cancellationToken)
+        public async Task RunAsync(CancellationToken cancellationToken, string? initialPrompt = null)
         {
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
 
@@ -68,6 +68,12 @@ namespace Claude4Net.Cli.Ui
 
             // Initial Draw
             _renderer.RenderFull(_observer.State, _composer.GetState());
+
+            if (!string.IsNullOrWhiteSpace(initialPrompt))
+            {
+                await HandleInputAsync(initialPrompt, cts);
+                _renderer.RefreshInput(_observer.State, _composer.GetState());
+            }
 
             using var inputManager = new ConsoleInputManager();
             inputManager.Initialize();

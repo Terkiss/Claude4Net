@@ -228,15 +228,26 @@ namespace Claude4Net.Runtime
             await ReportAsync(new RunStartedEvent(AppState.SessionId, provider.Name, model, userPrompt));
             _selfHealing.ResetReflectionDepth();
             await EnsureSessionInitializedAsync(provider.Name, model);
+
+            if (_sessionStore != null && (provider.GetHistory()?.Count ?? 0) == 0)
+            {
+                var restoredHistory = await _sessionStore.LoadConversationHistoryAsync();
+                if (restoredHistory.Count > 0)
+                {
+                    provider.SetHistory(restoredHistory);
+                }
+            }
+
             await LogProgressAsync("UserPrompt", message: userPrompt);
             await AppendEventAsync(new UserPromptReceivedEvent { Prompt = userPrompt });
 
-            string currentPrompt = userPrompt;
+            string expandedPrompt = PromptMentionExpander.ExpandFileMentions(userPrompt, AppState.CurrentCwd);
+            string currentPrompt = expandedPrompt;
 
             string initialGuide = _selfHealing.GetGuide();
             if (!string.IsNullOrEmpty(initialGuide) && !initialGuide.Contains("No active self-healing guidelines"))
             {
-                currentPrompt = initialGuide + "\n\n" + userPrompt;
+                currentPrompt = initialGuide + "\n\n" + expandedPrompt;
             }
 
             bool isFirstTurn = true;
@@ -561,6 +572,7 @@ namespace Claude4Net.Runtime
                 if (_sessionStore != null)
                 {
                     await _sessionStore.SaveResultAsync(provider.Name, lastTurnResponse);
+                    await _sessionStore.SaveConversationHistoryAsync(provider.GetHistory() ?? Array.Empty<object>());
                     await SyncTaskBoardAsync();
                 }
 
@@ -813,6 +825,41 @@ namespace Claude4Net.Runtime
                 case "skill":
                     string skillResult = await SpecVerifyCommands.HandleSkill(args, _serviceProvider);
                     await context.Output.WriteAsync(skillResult);
+                    return true;
+
+                case "mcp":
+                    string mcpResult = await ParityCommands.HandleMcp(args, _serviceProvider);
+                    await context.Output.WriteAsync(mcpResult);
+                    return true;
+
+                case "compact":
+                    string compactResult = await ParityCommands.HandleCompact(args, _serviceProvider);
+                    await context.Output.WriteAsync(compactResult);
+                    return true;
+
+                case "diff":
+                    string diffResult = await ParityCommands.HandleDiff(args, _serviceProvider);
+                    await context.Output.WriteAsync(diffResult);
+                    return true;
+
+                case "review":
+                    string reviewResult = await ParityCommands.HandleReview(args, _serviceProvider);
+                    await context.Output.WriteAsync(reviewResult);
+                    return true;
+
+                case "init":
+                    string initResult = await ParityCommands.HandleInit(args, _serviceProvider);
+                    await context.Output.WriteAsync(initResult);
+                    return true;
+
+                case "sessions":
+                    string sessionsResult = await ParityCommands.HandleSessions(args, _serviceProvider);
+                    await context.Output.WriteAsync(sessionsResult);
+                    return true;
+
+                case "todo":
+                    string todoResult = await ParityCommands.HandleTodo(args, _serviceProvider);
+                    await context.Output.WriteAsync(todoResult);
                     return true;
 
                 case "save":

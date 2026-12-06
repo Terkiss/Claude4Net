@@ -44,7 +44,9 @@ internal sealed class ApiModelCatalog
 
         if (registry != null)
         {
-            foreach (ProviderDescriptor descriptor in registry.GetApiRequestDescriptors(serviceProvider))
+            foreach (ProviderDescriptor descriptor in registry.GetApiRequestDescriptors(serviceProvider)
+                .OrderBy(d => string.Equals(d.TransportKind, "cli", StringComparison.OrdinalIgnoreCase) ? 1 : 0)
+                .ThenBy(d => d.Id, StringComparer.Ordinal))
             {
                 foreach (string modelId in GetDescriptorModels(descriptor))
                 {
@@ -84,7 +86,70 @@ internal sealed class ApiModelCatalog
         {
             list.AddRange(new[]
             {
-                // Primary IDs with clear Antigravity prefix
+                // Active Antigravity CLI v1.5.23 Primary IDs (20 slugs with antigravity/ prefix)
+                "antigravity/gemini-4-carbon-high",
+                "antigravity/gemini-4-carbon-medium",
+                "antigravity/gemini-4-carbon-low",
+                "antigravity/gemini-4-neon-xhigh",
+                "antigravity/gemini-4-neon-high",
+                "antigravity/gemini-4-neon-medium",
+                "antigravity/gemini-4-neon-low",
+                "antigravity/gemini-4-hydrogen-xhigh",
+                "antigravity/gemini-4-hydrogen-high",
+                "antigravity/gemini-4-hydrogen-medium",
+                "antigravity/gemini-4-hydrogen-low",
+                "antigravity/gemini-pro-orchestrator",
+                "antigravity/gemini-pro-orchestrator-neon",
+                "antigravity/gemini-pro-orchestrator-argon",
+                "antigravity/claude-opus-5-5-high",
+                "antigravity/claude-opus-5-5-medium",
+                "antigravity/claude-opus-5-5-low",
+                "antigravity/claude-sonnet-5-5-high",
+                "antigravity/claude-sonnet-5-5-medium",
+                "antigravity/claude-sonnet-5-5-low",
+                // Bare active v1.5.23 slug aliases
+                "gemini-4-carbon-high",
+                "gemini-4-carbon-medium",
+                "gemini-4-carbon-low",
+                "gemini-4-neon-xhigh",
+                "gemini-4-neon-high",
+                "gemini-4-neon-medium",
+                "gemini-4-neon-low",
+                "gemini-4-hydrogen-xhigh",
+                "gemini-4-hydrogen-high",
+                "gemini-4-hydrogen-medium",
+                "gemini-4-hydrogen-low",
+                "gemini-pro-orchestrator",
+                "gemini-pro-orchestrator-neon",
+                "gemini-pro-orchestrator-argon",
+                "claude-opus-5-5-high",
+                "claude-opus-5-5-medium",
+                "claude-opus-5-5-low",
+                "claude-sonnet-5-5-high",
+                "claude-sonnet-5-5-medium",
+                "claude-sonnet-5-5-low",
+                // Active v1.5.23 human display names
+                "Gemini 4 Carbon (High)",
+                "Gemini 4 Carbon (Medium)",
+                "Gemini 4 Carbon (Low)",
+                "Gemini 4 Neon (XHigh)",
+                "Gemini 4 Neon (High)",
+                "Gemini 4 Neon (Medium)",
+                "Gemini 4 Neon (Low)",
+                "Gemini 4 Hydrogen (XHigh)",
+                "Gemini 4 Hydrogen (High)",
+                "Gemini 4 Hydrogen (Medium)",
+                "Gemini 4 Hydrogen (Low)",
+                "Orchestrator (Carbon)",
+                "Orchestrator (Neon)",
+                "Orchestrator (Argon)",
+                "Claude Opus 5.5 (High)",
+                "Claude Opus 5.5 (Medium)",
+                "Claude Opus 5.5 (Low)",
+                "Claude Sonnet 5.5 (High)",
+                "Claude Sonnet 5.5 (Medium)",
+                "Claude Sonnet 5.5 (Low)",
+                // Legacy Antigravity backward compatibility aliases
                 "antigravity/gemini-3.8-flash-high",
                 "antigravity/gemini-3.8-flash-medium",
                 "antigravity/gemini-3.8-flash-low",
@@ -103,7 +168,6 @@ internal sealed class ApiModelCatalog
                 "antigravity/claude-opus-4-6-thinking",
                 "antigravity/gpt-oss-120b-high",
                 "antigravity/gpt-oss-120b-medium",
-                // Backward compatibility aliases
                 "gemini-3.8-flash-high",
                 "gemini-3.8-flash-medium",
                 "gemini-3.8-flash-low",
@@ -146,7 +210,19 @@ internal sealed class ApiModelCatalog
         {
             list.AddRange(new[]
             {
-                // Primary IDs with clear Google API prefix
+                // Gemini 4 Primary IDs with Google API prefix
+                "google/gemini-4-carbon-high",
+                "google/gemini-4-carbon-medium",
+                "google/gemini-4-carbon-low",
+                "google/gemini-4-neon-xhigh",
+                "google/gemini-4-neon-high",
+                "google/gemini-4-neon-medium",
+                "google/gemini-4-neon-low",
+                "google/gemini-4-hydrogen-xhigh",
+                "google/gemini-4-hydrogen-high",
+                "google/gemini-4-hydrogen-medium",
+                "google/gemini-4-hydrogen-low",
+                // Retained Google API prefix IDs
                 "google/gemini-3.8-flash",
                 "google/gemini-3.8-flash-cyber",
                 "google/gemini-3.7-flash",
@@ -160,7 +236,19 @@ internal sealed class ApiModelCatalog
                 "google/gemini-2.0-flash-lite",
                 "google/gemini-1.5-pro",
                 "google/gemini-1.5-flash",
-                // Backward compatibility aliases
+                // Bare Gemini 4 aliases
+                "gemini-4-carbon-high",
+                "gemini-4-carbon-medium",
+                "gemini-4-carbon-low",
+                "gemini-4-neon-xhigh",
+                "gemini-4-neon-high",
+                "gemini-4-neon-medium",
+                "gemini-4-neon-low",
+                "gemini-4-hydrogen-xhigh",
+                "gemini-4-hydrogen-high",
+                "gemini-4-hydrogen-medium",
+                "gemini-4-hydrogen-low",
+                // Retained bare backward compatibility aliases
                 "gemini-3.8-flash",
                 "gemini-3.8-flash-cyber",
                 "gemini-3.7-flash",
@@ -180,11 +268,25 @@ internal sealed class ApiModelCatalog
         {
             list.AddRange(new[]
             {
-                // Primary IDs with clear Anthropic prefix
+                // Claude 5.5 Primary IDs with Anthropic prefix
+                "anthropic/claude-opus-5-5-high",
+                "anthropic/claude-opus-5-5-medium",
+                "anthropic/claude-opus-5-5-low",
+                "anthropic/claude-sonnet-5-5-high",
+                "anthropic/claude-sonnet-5-5-medium",
+                "anthropic/claude-sonnet-5-5-low",
+                // Retained Anthropic prefix IDs
                 "anthropic/claude-3-5-sonnet-20241022",
                 "anthropic/claude-3-5-haiku-20241022",
                 "anthropic/claude-3-opus-20240229",
-                // Backward compatibility aliases
+                // Bare Claude 5.5 aliases
+                "claude-opus-5-5-high",
+                "claude-opus-5-5-medium",
+                "claude-opus-5-5-low",
+                "claude-sonnet-5-5-high",
+                "claude-sonnet-5-5-medium",
+                "claude-sonnet-5-5-low",
+                // Retained bare backward compatibility aliases
                 "claude-3-5-sonnet-20241022",
                 "claude-3-5-haiku-20241022",
                 "claude-3-opus-20240229"

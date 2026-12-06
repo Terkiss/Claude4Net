@@ -6,18 +6,22 @@ using Claude4Net.SDK.Terukirdo;
 
 namespace Claude4Net.Tests
 {
+    [Collection("AppState")]
     public class TerukirdoProtocolResolverTests : IDisposable
     {
         private readonly string _testRoot;
+        private readonly string? _origCwd;
 
         public TerukirdoProtocolResolverTests()
         {
+            _origCwd = AppState.CurrentCwd;
             _testRoot = Path.Combine(Path.GetTempPath(), "c4n_protocol_tests_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_testRoot);
         }
 
         public void Dispose()
         {
+            AppState.CurrentCwd = _origCwd;
             try
             {
                 if (Directory.Exists(_testRoot))
@@ -29,12 +33,12 @@ namespace Claude4Net.Tests
         }
 
         [Fact]
-        public void ResolveProtocol_EmptyDirectory_FallsBackToEmbeddedV54()
+        public void ResolveProtocol_EmptyDirectory_FallsBackToEmbeddedV60()
         {
             var resolver = new TerukirdoProtocolResolver();
             var result = resolver.ResolveProtocol(_testRoot);
 
-            Assert.Equal("v5.4", result.Version);
+            Assert.Equal("v6.0", result.Version);
             Assert.Equal("Embedded Core", result.Source);
             Assert.False(result.IsElevatedFromFile);
             Assert.Contains("테르키르도(Terukirdo)", result.ProtocolText);
@@ -43,19 +47,19 @@ namespace Claude4Net.Tests
         }
 
         [Fact]
-        public void ResolveProtocol_HigherVersionInRoot_ElevatesToNewerVersion()
+        public void ResolveProtocol_EqualVersionInRoot_LoadsFromFileWithoutElevationFlag()
         {
-            string protocolV55 = Path.Combine(_testRoot, "Terukirdo_Protocol_v5.5.md");
-            File.WriteAllText(protocolV55, "# Terukirdo Protocol v5.5\n\n[Advanced Neural Maid Orchestrator v5.5 activated for Master]");
+            string protocolV60 = Path.Combine(_testRoot, "Terukirdo_Protocol_v6.0.md");
+            File.WriteAllText(protocolV60, "# Terukirdo Protocol v6.0\n\n[Zero-Tax 9-Role Skill Engine v6.0 active for Master]");
 
             var resolver = new TerukirdoProtocolResolver();
             var result = resolver.ResolveProtocol(_testRoot);
 
-            Assert.Equal("v5.5", result.Version);
-            Assert.True(result.IsElevatedFromFile);
-            Assert.Equal("File (Terukirdo_Protocol_v5.5.md)", result.Source);
-            Assert.Contains("Advanced Neural Maid Orchestrator v5.5", result.ProtocolText);
-            Assert.Contains("v5.5", result.CombinedPromptSection);
+            Assert.Equal("v6.0", result.Version);
+            Assert.False(result.IsElevatedFromFile);
+            Assert.Equal("File (Terukirdo_Protocol_v6.0.md)", result.Source);
+            Assert.Contains("Zero-Tax 9-Role Skill Engine v6.0", result.ProtocolText);
+            Assert.Contains("v6.0", result.CombinedPromptSection);
         }
 
         [Fact]
@@ -63,16 +67,16 @@ namespace Claude4Net.Tests
         {
             string docsDir = Path.Combine(_testRoot, "docs");
             Directory.CreateDirectory(docsDir);
-            string protocolV60 = Path.Combine(docsDir, "Terukirdo_Protocol_v6.0.md");
-            File.WriteAllText(protocolV60, "# Terukirdo Protocol v6.0 Autonomous Supreme");
+            string protocolV61 = Path.Combine(docsDir, "Terukirdo_Protocol_v6.1.md");
+            File.WriteAllText(protocolV61, "# Terukirdo Protocol v6.1 Autonomous Supreme");
 
             var resolver = new TerukirdoProtocolResolver();
             var result = resolver.ResolveProtocol(_testRoot);
 
-            Assert.Equal("v6.0", result.Version);
+            Assert.Equal("v6.1", result.Version);
             Assert.True(result.IsElevatedFromFile);
-            Assert.Contains("v6.0", result.Source);
-            Assert.Contains("Terukirdo Protocol v6.0", result.ProtocolText);
+            Assert.Equal("File (Terukirdo_Protocol_v6.1.md)", result.Source);
+            Assert.Contains("Terukirdo Protocol v6.1", result.ProtocolText);
         }
 
         [Fact]

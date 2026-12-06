@@ -12,30 +12,35 @@ namespace Claude4Net.Runtime.Handlers
 {
     public static class AgentControlCommands
     {
-        public static async Task<string> HandleResume(string args, IServiceProvider sp, Action<long> setVersion, Action<ILLMProvider> setProviderHistory)
+        public static async Task<string> HandleResume(string args, IServiceProvider sp, Action<long>? setVersion = null, Action<ILLMProvider>? setProviderHistory = null)
         {
-            if (string.IsNullOrWhiteSpace(args))
-            {
-                return "[bold yellow]Usage:[/] !resume <sessionId>";
-            }
-
             if (string.IsNullOrEmpty(AppState.CurrentCwd))
             {
                 return "[bold red]Error:[/] Workspace is not set. Use /setworkspace first.";
             }
 
             string targetId = args.Trim();
+            if (string.IsNullOrWhiteSpace(targetId) || targetId.Equals("latest", StringComparison.OrdinalIgnoreCase))
+            {
+                string? latest = AgentSessionStore.GetLatestSessionId(AppState.CurrentCwd);
+                if (string.IsNullOrEmpty(latest))
+                {
+                    return "[bold yellow]Usage:[/] /resume <sessionId> (No saved sessions found in workspace)";
+                }
+                targetId = latest;
+            }
+
             var sessionRecord = await AgentSessionStore.LoadSessionRecordAsync(AppState.CurrentCwd, targetId);
-            if (sessionRecord == null)
+            var sessionStore = new AgentSessionStore(AppState.CurrentCwd, targetId);
+            var savedHistory = await sessionStore.LoadConversationHistoryAsync();
+
+            if (sessionRecord == null && savedHistory.Count == 0)
             {
                 return $"[bold red]Error:[/] Session '{targetId}' not found in workspace.";
             }
 
-            AnsiConsole.MarkupLine($"[bold green]Session '{targetId}' found.[/]");
-            AnsiConsole.MarkupLine($"- Start Time: {sessionRecord.StartTime}");
-            AnsiConsole.MarkupLine($"- Provider: {sessionRecord.Provider}");
-            AnsiConsole.MarkupLine($"- Model: {sessionRecord.Model}");
-            AnsiConsole.MarkupLine($"- Permission: {sessionRecord.PermissionMode}");
+            string providerName = sessionRecord?.Provider ?? AppState.ActiveProvider;
+            string modelName = sessionRecord?.Model ?? AppState.ActiveModel;
 
             var eventStore = new FileAgentEventStore(AppState.CurrentCwd);
             var resumeEvents = await eventStore.GetEventsAsync(targetId);
@@ -43,25 +48,22 @@ namespace Claude4Net.Runtime.Handlers
             var state = AgentStateReconstructor.Reconstruct(resumeEvents, resumeSnapshot);
 
             AppState.SessionId = targetId;
-            AppState.ActiveProvider = sessionRecord.Provider;
-            AppState.ActiveModel = sessionRecord.Model;
-            AppState.CurrentPermissionMode = sessionRecord.PermissionMode;
-
-            var providerRegistry = sp.GetRequiredService<ProviderRegistry>();
-            var descriptor = providerRegistry.Get(sessionRecord.Provider);
-            if (descriptor != null)
+            AppState.ActiveProvider = providerName;
+            AppState.ActiveModel = modelName;
+            if (sessionRecord != null)
             {
-                AnsiConsole.MarkupLine($"[grey]Provider details: {descriptor.Label} (Transport: {descriptor.TransportKind})[/]");
+                AppState.CurrentPermissionMode = sessionRecord.PermissionMode;
             }
 
+            var providerRegistry = sp.GetRequiredService<ProviderRegistry>();
             ILLMProvider resumeProvider;
             try
             {
-                resumeProvider = providerRegistry.CreateProvider(sessionRecord.Provider, sp);
+                resumeProvider = providerRegistry.CreateProvider(providerName, sp);
             }
             catch
             {
-                resumeProvider = sessionRecord.Provider switch
+                resumeProvider = providerName switch
                 {
                     "gemini" => sp.GetRequiredService<GeminiProvider>(),
                     "gemini-cli" => sp.GetRequiredService<GeminiCliProvider>(),
@@ -70,11 +72,12 @@ namespace Claude4Net.Runtime.Handlers
                 };
             }
 
-            resumeProvider.SetHistory(state.History);
-            setVersion(state.LastVersion);
-            setProviderHistory(resumeProvider);
+            var effectiveHistory = savedHistory.Count >= state.History.Count ? savedHistory : state.History;
+            resumeProvider.SetHistory(effectiveHistory);
+            setVersion?.Invoke(state.LastVersion);
+            setProviderHistory?.Invoke(resumeProvider);
 
-            return $"Session {targetId} resumed. ({state.History.Count} messages, Version {state.LastVersion})";
+            return $"Session {targetId} resumed. ({effectiveHistory.Count} messages, Version {state.LastVersion})";
         }
 
         public static async Task<string> HandleReplay(string args, IServiceProvider sp)

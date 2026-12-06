@@ -382,7 +382,7 @@ namespace Claude4Net.Runtime
                 return false;
             }
 
-            var sensitivePrefixes = new[] { "bash", "write", "edit", "delete", "shell", "sh", "sensitive", "computer" };
+            var sensitivePrefixes = new[] { "bash", "write", "edit", "patch", "delete", "shell", "sh", "sensitive", "computer", "backgroundtask", "manage_task" };
             return sensitivePrefixes.Any(p => name.Contains(p, StringComparison.OrdinalIgnoreCase));
         }
 

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
@@ -15,16 +15,24 @@ namespace Claude4Net.Runtime.Mcp
     {
         private readonly McpRuntimeClient _client;
         private readonly McpTool _mcpTool;
+        private readonly string? _serverName;
 
-        public McpToolWrapper(McpRuntimeClient client, McpTool mcpTool)
+        public McpToolWrapper(McpRuntimeClient client, McpTool mcpTool, string? serverName = null)
         {
             _client = client ?? throw new ArgumentNullException(nameof(client));
             _mcpTool = mcpTool ?? throw new ArgumentNullException(nameof(mcpTool));
+            _serverName = serverName;
         }
 
         public string Name => _mcpTool.Name ?? string.Empty;
-        public string Description => _mcpTool.Description ?? string.Empty;
-        public IEnumerable<string>? Aliases => null;
+        public string Description => string.IsNullOrEmpty(_serverName)
+            ? (_mcpTool.Description ?? string.Empty)
+            : $"[MCP:{_serverName}] {_mcpTool.Description}";
+
+        public List<string>? Aliases => string.IsNullOrEmpty(_serverName)
+            ? null
+            : new List<string> { $"mcp__{_serverName}__{_mcpTool.Name}", $"{_serverName}__{_mcpTool.Name}" };
+
         public object? InputSchema => _mcpTool.InputSchema;
         public bool IsConcurrencySafe => false;
 

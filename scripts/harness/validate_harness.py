@@ -1,7 +1,128 @@
 #!/usr/bin/env python3
+import json
 import os
-import sys
 import re
+import shlex
+import sys
+from pathlib import Path
+
+VALID_MODELS = {"inherit", "pro", "flash", "flash_lite"}
+
+VALID_RULE_TRIGGERS = {"always_on", "model_decision", "glob", "manual"}
+
+MAX_RULE_FILE_BYTES = 24000
+
+# Antigravity CLI v1.5.7 14-slug baseline catalog (preserved for v1.5.7 backward-compatibility;
+# see GEMINI_CLI_V1512_CATALOG_MODELS below for the full Antigravity CLI v1.5.12 20-slug catalog)
+GEMINI_CLI_CATALOG_MODELS = {
+    "gemini-4-carbon-low",
+    "gemini-4-carbon-medium",
+    "gemini-4-carbon-high",
+    "gemini-4-argon-low",
+    "gemini-4-argon-medium",
+    "gemini-4-argon-high",
+    "gemini-4-hydrogen-low",
+    "gemini-4-hydrogen-medium",
+    "gemini-4-hydrogen-high",
+    "gemini-4-hydrogen-xhigh",
+    "gemini-pro-orchestrator",
+    "gemini-3.8-flash-low",
+    "gemini-3.8-flash-medium",
+    "gemini-3.8-flash-high",
+}
+
+GEMINI_CLI_NEON_MODELS = {
+    "gemini-4-neon-low",
+    "gemini-4-neon-medium",
+    "gemini-4-neon-high",
+    "gemini-4-neon-xhigh",
+}
+
+GEMINI_CLI_ORCHESTRATOR_MODELS = {
+    "gemini-pro-orchestrator",
+    "gemini-pro-orchestrator-neon",
+    "gemini-pro-orchestrator-argon",
+}
+
+GEMINI_CLI_V1512_CATALOG_MODELS = (
+    GEMINI_CLI_CATALOG_MODELS
+    | GEMINI_CLI_NEON_MODELS
+    | GEMINI_CLI_ORCHESTRATOR_MODELS
+)
+
+AGY_CLI_EXTERNAL_MODELS = {
+    "claude-opus-5-5-low",
+    "claude-opus-5-5-medium",
+    "claude-opus-5-5-high",
+    "claude-sonnet-5-5-low",
+    "claude-sonnet-5-5-medium",
+    "claude-sonnet-5-5-high",
+    "gpt-oss-120b-medium",
+}
+
+AGY_CLI_V1516_CATALOG_MODELS = (
+    GEMINI_CLI_V1512_CATALOG_MODELS
+    | AGY_CLI_EXTERNAL_MODELS
+)
+
+# 2026-12-01 server-side agy models catalog pruning (7 standalone slugs retired from live RPC;
+# gemini-pro-orchestrator-argon and subagent Model="pro"/"flash" wire tiers remain active)
+AGY_CLI_V1520_RETIRED_STANDALONE_SLUGS = {
+    "gemini-4-argon-low",
+    "gemini-4-argon-medium",
+    "gemini-4-argon-high",
+    "gemini-3.8-flash-low",
+    "gemini-3.8-flash-medium",
+    "gemini-3.8-flash-high",
+    "gpt-oss-120b-medium",
+}
+
+AGY_CLI_V1520_GEMINI_MODELS = (
+    GEMINI_CLI_V1512_CATALOG_MODELS - AGY_CLI_V1520_RETIRED_STANDALONE_SLUGS
+)
+
+AGY_CLI_V1520_EXTERNAL_MODELS = (
+    AGY_CLI_EXTERNAL_MODELS - AGY_CLI_V1520_RETIRED_STANDALONE_SLUGS
+)
+
+# Antigravity CLI v1.5.20 live 20-slug catalog (14 Gemini 4 + 6 Claude 5.5)
+AGY_CLI_V1520_CATALOG_MODELS = (
+    AGY_CLI_V1520_GEMINI_MODELS | AGY_CLI_V1520_EXTERNAL_MODELS
+)
+
+# Antigravity CLI v1.5.23 live 20-slug catalog (2026-12-03; 100% parity with v1.5.20)
+AGY_CLI_V1523_RETIRED_STANDALONE_SLUGS = frozenset(AGY_CLI_V1520_RETIRED_STANDALONE_SLUGS)
+AGY_CLI_V1523_GEMINI_MODELS = frozenset(AGY_CLI_V1520_GEMINI_MODELS)
+AGY_CLI_V1523_EXTERNAL_MODELS = frozenset(AGY_CLI_V1520_EXTERNAL_MODELS)
+AGY_CLI_V1523_CATALOG_MODELS = AGY_CLI_V1523_GEMINI_MODELS | AGY_CLI_V1523_EXTERNAL_MODELS
+
+AGENTS_MD_TEMPLATE_BUDGET_BYTES = 20000
+
+FORBIDDEN_AGENT_TOOLS = {"run_workflow", "swarm"}
+
+GROUPED_HOOK_EVENTS = {"PreToolUse", "PostToolUse"}
+FLAT_HOOK_EVENTS = {"Stop", "SessionStart", "PreInvocation", "PostInvocation"}
+
+WRITE_TOOLS = {"write_file", "edit_file", "notebook_edit"}
+REQUIRED_AGENT_TOOLS = {"view_file"}
+REQUIRED_WORKER_TOOLS = {"write_file", "edit_file", "run_command", "view_file"}
+REQUIRED_SHELL_VERIFIER_TOOLS = {"run_command", "view_file"}
+REQUIRED_ORCHESTRATOR_TOOLS = {"invoke_subagent", "manage_subagents", "view_file", "send_message", "run_command"}
+
+TOOL_ALIAS_CONFLICTS = [
+    (
+        {"view_file", "read_file"},
+        "view_file and read_file both resolve to read_file in Antigravity CLI v1.5.7 and crash subagent executor construction",
+    ),
+    (
+        {"write_file", "write_to_file"},
+        "write_file and write_to_file conflict as duplicate file-write tool aliases in subagent executor construction",
+    ),
+    (
+        {"edit_file", "replace_file_content"},
+        "edit_file and replace_file_content conflict as duplicate file-edit tool aliases in subagent executor construction",
+    ),
+]
 
 EXPECTED_AGENTS = [
     "ralph-orchestrator",
@@ -10,31 +131,123 @@ EXPECTED_AGENTS = [
     "first-reviewer",
     "tech-expert",
     "universal-final-controller",
-    "final-approach-control"
+    "final-approach-control",
+    "legion-commander",
+    "legion-worker",
 ]
+
+EXPECTED_AGENT_MODELS = {
+    "legion-commander": "inherit",
+    "ralph-orchestrator": "inherit",
+    "terukirdo-plan": "pro",
+    "agy-worker": "inherit",
+    "legion-worker": "inherit",
+    "first-reviewer": "pro",
+    "tech-expert": "pro",
+    "universal-final-controller": "flash",
+    "final-approach-control": "flash",
+}
+
+BUILTIN_SUBAGENT_TYPES = {"self", "research", "browser", "image-generator"}
+
+WRITE_ROLES = {"agy-worker", "legion-worker"}
+
+READ_ONLY_ROLES = set(EXPECTED_AGENTS) - WRITE_ROLES
+
+FORBIDDEN_SKILL_PATTERNS = (
+    "model: opus",
+    "model: sonnet",
+    "auto_evolve.py",
+    "implementation-playbook.md",
+    "undetected_chromedriver",
+    ".agent/skills/",
+    ".claude4net",
+    "model: neon",
+    "model: gemini-4-neon",
+    "model: claude-",
+    "model: gpt-oss",
+    "run_workflow(",
+)
+
+IGNORED_SKILL_SCAN_DIRS = {
+    "skillopt-engine",
+    ".venv",
+    "venv",
+    "node_modules",
+    "site-packages",
+    "__pycache__",
+    ".git",
+    ".pytest_cache",
+}
+
+FENCE_RE = re.compile(r"^`{3,}")
+INLINE_CODE_RE = re.compile(r"`[^`\n]+`")
+MD_LINK_RE = re.compile(r"(?<!!)\[([^\]]+)\]\(([^)]+)\)")
+SKILL_REL_PATH_RE = re.compile(r"\.agents/skills/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+")
+PROJECT_CUSTOM_BLOCK_RE = re.compile(
+    r"<!--\s*PROJECT-CUSTOM:START\s*-->[\s\S]*?(?:<!--\s*PROJECT-CUSTOM:END\s*-->|\Z)",
+    re.IGNORECASE,
+)
+
+
+def strip_code_blocks_and_inline(markdown_text):
+    """Remove fenced code blocks and inline code spans before link extraction."""
+    outside_fences = []
+    in_fence = False
+    fence_marker = None
+    for line in markdown_text.splitlines():
+        stripped = line.strip()
+        m = FENCE_RE.match(stripped)
+        if m:
+            ticks = m.group(0)
+            if not in_fence:
+                in_fence = True
+                fence_marker = ticks
+            elif len(ticks) >= len(fence_marker):
+                in_fence = False
+                fence_marker = None
+            continue
+        if not in_fence:
+            outside_fences.append(INLINE_CODE_RE.sub("", line))
+    return "\n".join(outside_fences)
+
 
 def parse_frontmatter(content):
     if not content.startswith("---"):
         return None, "File does not start with YAML frontmatter delimiter '---'"
-    
+
     parts = content.split("---", 2)
     if len(parts) < 3:
         return None, "File does not contain closing YAML frontmatter delimiter '---'"
-    
+
     frontmatter_text = parts[1]
     body_text = parts[2]
-    
+
     metadata = {}
     lines = frontmatter_text.splitlines()
     current_key = None
     folded_mode = False
     folded_lines = []
-    
+    list_mode = False
+    list_items = []
+
     for line in lines:
         line_stripped = line.strip()
         if not line_stripped or line_stripped.startswith("#"):
             continue
-        
+
+        if list_mode:
+            if line_stripped.startswith("- "):
+                item = line_stripped[2:].strip().strip('"').strip("'")
+                list_items.append(item)
+                continue
+            elif not line.startswith(" ") and not line.startswith("\t"):
+                metadata[current_key] = list_items
+                list_mode = False
+                list_items = []
+            else:
+                continue
+
         if folded_mode:
             if ":" in line and not line.startswith(" ") and not line.startswith("\t"):
                 metadata[current_key] = "\n".join(folded_lines).strip()
@@ -43,81 +256,582 @@ def parse_frontmatter(content):
             else:
                 folded_lines.append(line)
                 continue
-        
-        if ":" in line:
+
+        if ":" in line and not line.startswith(" ") and not line.startswith("\t"):
             key, val = line.split(":", 1)
             key = key.strip()
             val = val.strip()
-            
-            if val == ">" or val == "|":
+
+            if val in (">", "|", ">-", "|-"):
                 folded_mode = True
                 current_key = key
                 folded_lines = []
+            elif val == "":
+                list_mode = True
+                current_key = key
+                list_items = []
             else:
                 if (val.startswith('"') and val.endswith('"')) or (val.startswith("'") and val.endswith("'")):
                     val = val[1:-1]
+                elif val == "true":
+                    val = True
+                elif val == "false":
+                    val = False
                 metadata[key] = val
-                
+                current_key = key
+        elif current_key and (line.startswith(" ") or line.startswith("\t")) and isinstance(metadata.get(current_key), str):
+            metadata[current_key] = f"{metadata[current_key]} {line_stripped}".strip()
+
     if folded_mode and current_key:
         metadata[current_key] = "\n".join(folded_lines).strip()
-        
+    if list_mode and current_key:
+        metadata[current_key] = list_items
+
     return metadata, body_text
 
-def validate_harness(strict=False):
-    base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-    agents_dir = os.path.join(base_dir, ".agents", "agents")
-    old_agents_dir = os.path.join(base_dir, "agents")
+
+def validate_rules_directory(base_dir):
+    rules_dir = Path(base_dir) / ".agents" / "rules"
     errors = []
-    
-    if not os.path.isdir(agents_dir):
-        errors.append(f"Directory not found: {agents_dir}")
+
+    if not rules_dir.is_dir():
+        errors.append(f"Directory not found: {rules_dir}")
         return errors
 
-    found_agents = []
-    for agent in EXPECTED_AGENTS:
-        agent_path = os.path.join(agents_dir, agent, "agent.md")
-        if not os.path.isfile(agent_path):
-            errors.append(f"Missing agent file: .agents/agents/{agent}/agent.md")
-            continue
-        
+    rule_files = sorted(
+        [p for p in rules_dir.glob("*.md") if p.name.lower() != "readme.md"],
+        key=lambda p: p.name,
+    )
+    if not rule_files:
+        errors.append("No rule markdown files found in .agents/rules")
+        return errors
+
+    for rule_path in rule_files:
+        rel_rule = f".agents/rules/{rule_path.name}"
         try:
-            with open(agent_path, "r", encoding="utf-8") as f:
-                content = f.read()
+            raw_bytes = rule_path.read_bytes()
         except Exception as e:
-            errors.append(f"Failed to read {agent_path}: {e}")
+            errors.append(f"Failed to read {rel_rule}: {e}")
             continue
-            
+
+        if raw_bytes.startswith(b"\xef\xbb\xbf"):
+            errors.append(f"UTF-8 BOM detected in {rel_rule} (Antigravity CLI rule loader requires UTF-8 without BOM)")
+            raw_bytes = raw_bytes[3:]
+
+        if len(raw_bytes) > MAX_RULE_FILE_BYTES:
+            errors.append(
+                f"Rule file size {len(raw_bytes)} bytes exceeds {MAX_RULE_FILE_BYTES}-byte CLI limit in {rel_rule}"
+            )
+
+        try:
+            content = raw_bytes.decode("utf-8")
+        except Exception as e:
+            errors.append(f"Invalid UTF-8 encoding in {rel_rule}: {e}")
+            continue
+
+        metadata, body = parse_frontmatter(content)
+        if not isinstance(metadata, dict):
+            errors.append(f"Invalid frontmatter in {rel_rule}: {metadata}")
+            continue
+
+        trigger = metadata.get("trigger")
+        if not trigger or trigger not in VALID_RULE_TRIGGERS:
+            errors.append(
+                f"Invalid or missing trigger '{trigger}' in {rel_rule}: must be one of {sorted(VALID_RULE_TRIGGERS)}"
+            )
+        else:
+            if trigger == "model_decision":
+                desc = metadata.get("description")
+                if not isinstance(desc, str) or not desc.strip():
+                    errors.append(f"Missing required 'description' for trigger 'model_decision' in {rel_rule}")
+            elif trigger == "glob":
+                globs = metadata.get("globs")
+                has_globs = (isinstance(globs, str) and bool(globs.strip())) or (
+                    isinstance(globs, list) and len(globs) > 0
+                )
+                if not has_globs:
+                    errors.append(f"Missing required 'globs' for trigger 'glob' in {rel_rule}")
+
+        if not body.strip():
+            errors.append(f"Empty rule body in {rel_rule}")
+
+    return errors
+
+
+def _validate_hook_handler(handler, ctx_label, agents_root, errors):
+    if not isinstance(handler, dict):
+        errors.append(f"Hook handler in {ctx_label} must be a JSON object")
+        return
+
+    h_type = handler.get("type")
+    if h_type != "command":
+        errors.append(f"Hook handler in {ctx_label} must specify type 'command' (got '{h_type}')")
+
+    cmd = handler.get("command")
+    if not isinstance(cmd, str) or not cmd.strip():
+        errors.append(f"Hook handler in {ctx_label} missing non-empty 'command'")
+        return
+
+    try:
+        tokens = shlex.split(cmd, posix=True)
+    except Exception:
+        tokens = cmd.split()
+
+    if tokens and os.path.basename(tokens[0]).lower() in ("python", "python3", "py", "python.exe", "python3.exe"):
+        script_arg = None
+        i = 1
+        while i < len(tokens):
+            tok = tokens[i]
+            if tok == "-X" and i + 1 < len(tokens):
+                i += 2
+                continue
+            if tok.startswith("-"):
+                i += 1
+                continue
+            script_arg = tok
+            break
+
+        if script_arg:
+            resolved_script = agents_root / script_arg
+            if not resolved_script.is_file():
+                errors.append(
+                    f"Hook command script '{script_arg}' in {ctx_label} does not exist relative to .agents/ "
+                    f"(expected {resolved_script.as_posix()})"
+                )
+
+
+def validate_hooks_config(base_dir):
+    agents_root = Path(base_dir) / ".agents"
+    hooks_json_path = agents_root / "hooks.json"
+    errors = []
+
+    if not hooks_json_path.is_file():
+        errors.append("Missing hooks configuration file: .agents/hooks.json")
+        return errors
+
+    try:
+        raw_bytes = hooks_json_path.read_bytes()
+    except Exception as e:
+        errors.append(f"Failed to read .agents/hooks.json: {e}")
+        return errors
+
+    if raw_bytes.startswith(b"\xef\xbb\xbf"):
+        errors.append("UTF-8 BOM detected in .agents/hooks.json")
+        raw_bytes = raw_bytes[3:]
+
+    try:
+        data = json.loads(raw_bytes.decode("utf-8"))
+    except Exception as e:
+        errors.append(f"Invalid JSON in .agents/hooks.json: {e}")
+        return errors
+
+    if not isinstance(data, dict):
+        errors.append(".agents/hooks.json root must be a JSON object")
+        return errors
+
+    if "hooks" in data:
+        errors.append(".agents/hooks.json must not wrap root definitions inside a top-level 'hooks' key")
+        return errors
+
+    safety_cfg = data.get("terukirdo-safety-policy")
+    if not isinstance(safety_cfg, dict):
+        errors.append("Missing required 'terukirdo-safety-policy' object in .agents/hooks.json")
+    elif safety_cfg.get("enabled") is not True:
+        errors.append("Hook policy 'terukirdo-safety-policy.enabled' in .agents/hooks.json must be true")
+
+    for policy_name, policy_cfg in data.items():
+        if not isinstance(policy_cfg, dict):
+            errors.append(f"Hook policy '{policy_name}' in .agents/hooks.json must be an object")
+            continue
+
+        for key, val in policy_cfg.items():
+            if key == "enabled":
+                if not isinstance(val, bool):
+                    errors.append(f"Hook policy '{policy_name}.enabled' must be a boolean")
+            elif key in GROUPED_HOOK_EVENTS:
+                if not isinstance(val, list) or not val:
+                    errors.append(f"Grouped hook event '{policy_name}.{key}' must be a non-empty list")
+                    continue
+                union_matcher_tokens = set()
+                has_valid_group_matcher = False
+                for idx, group in enumerate(val):
+                    ctx = f"{policy_name}.{key}[{idx}]"
+                    if not isinstance(group, dict):
+                        errors.append(f"{ctx} must be an object with 'matcher' and 'hooks'")
+                        continue
+                    matcher = group.get("matcher")
+                    if not isinstance(matcher, str) or not matcher.strip():
+                        errors.append(f"{ctx} missing non-empty 'matcher'")
+                    else:
+                        has_valid_group_matcher = True
+                        matcher_tokens = {tok.strip() for tok in matcher.split("|") if tok.strip()}
+                        union_matcher_tokens |= matcher_tokens
+                        for req_tool in ("write_file", "edit_file"):
+                            if req_tool not in matcher_tokens:
+                                errors.append(
+                                    f"{ctx} matcher must include CLI v1.5.7 tool '{req_tool}' (got '{matcher}')"
+                                )
+                    nested_hooks = group.get("hooks")
+                    if not isinstance(nested_hooks, list) or not nested_hooks:
+                        errors.append(f"{ctx} missing non-empty 'hooks' handler list")
+                        continue
+                    for h_idx, handler in enumerate(nested_hooks):
+                        _validate_hook_handler(handler, f"{ctx}.hooks[{h_idx}]", agents_root, errors)
+                if policy_name == "terukirdo-safety-policy" and key == "PreToolUse" and has_valid_group_matcher:
+                    for req_pre_tool in ("invoke_subagent", "define_subagent", "run_workflow", "swarm"):
+                        if req_pre_tool not in union_matcher_tokens:
+                            errors.append(
+                                f"{policy_name}.PreToolUse matchers must include Terukirdo v6.0 gated tool '{req_pre_tool}'"
+                            )
+            elif key in FLAT_HOOK_EVENTS:
+                if not isinstance(val, list) or not val:
+                    errors.append(f"Flat hook event '{policy_name}.{key}' must be a non-empty list of handlers")
+                    continue
+                for idx, handler in enumerate(val):
+                    ctx = f"{policy_name}.{key}[{idx}]"
+                    if isinstance(handler, dict) and "hooks" in handler:
+                        errors.append(
+                            f"Flat hook event '{ctx}' must NOT wrap handlers inside a nested 'hooks' key "
+                            "(Antigravity CLI v1.5.7 requires flat handler objects for Stop/SessionStart/PreInvocation/PostInvocation)"
+                        )
+                        continue
+                    _validate_hook_handler(handler, ctx, agents_root, errors)
+            else:
+                errors.append(f"Unsupported hook event or field '{key}' in '{policy_name}' (.agents/hooks.json)")
+
+    return errors
+
+
+def validate_skills_directory(base_dir, strict=False):
+    skills_dir = Path(base_dir) / ".agents" / "skills"
+    errors = []
+
+    if not skills_dir.is_dir():
+        errors.append(f"Directory not found: {skills_dir}")
+        return errors
+
+    skill_folders = sorted(
+        [
+            d
+            for d in skills_dir.iterdir()
+            if d.is_dir() and d.name not in IGNORED_SKILL_SCAN_DIRS and not d.name.startswith(".")
+        ],
+        key=lambda p: p.name,
+    )
+    if not skill_folders:
+        errors.append("No skill directories found in .agents/skills")
+        return errors
+
+    for folder in skill_folders:
+        skill_md = folder / "SKILL.md"
+        rel_skill = f".agents/skills/{folder.name}/SKILL.md"
+        if not skill_md.is_file():
+            errors.append(f"Missing skill definition file: {rel_skill}")
+            continue
+
+        try:
+            raw_bytes = skill_md.read_bytes()
+            if raw_bytes.startswith(b"\xef\xbb\xbf"):
+                errors.append(f"UTF-8 BOM detected in {rel_skill}")
+                raw_bytes = raw_bytes[3:]
+            content = raw_bytes.decode("utf-8")
+        except Exception as e:
+            errors.append(f"Failed to read {rel_skill}: {e}")
+            continue
+
         metadata, _ = parse_frontmatter(content)
         if not isinstance(metadata, dict):
-            errors.append(f"Invalid frontmatter in .agents/agents/{agent}/agent.md: {metadata}")
+            errors.append(f"Invalid frontmatter in {rel_skill}: {metadata}")
             continue
-            
-        name = metadata.get("name")
-        if name != agent:
-            errors.append(f"Name mismatch in .agents/agents/{agent}/agent.md: frontmatter name '{name}' != folder name '{agent}'")
-            
-        description = metadata.get("description")
-        if not description:
-            errors.append(f"Missing description in .agents/agents/{agent}/agent.md frontmatter")
-            
-        found_agents.append(agent)
 
-    for folder in os.listdir(agents_dir):
-        folder_path = os.path.join(agents_dir, folder)
-        if os.path.isdir(folder_path) and folder not in EXPECTED_AGENTS:
-            errors.append(f"Unexpected custom agent folder found: .agents/agents/{folder}")
+        name = metadata.get("name")
+        if name != folder.name:
+            errors.append(f"Skill name mismatch in {rel_skill}: frontmatter name '{name}' != folder name '{folder.name}'")
+
+        description = metadata.get("description")
+        if not isinstance(description, str) or not description.strip():
+            errors.append(f"Missing or empty description in {rel_skill} frontmatter")
+        elif description.strip().endswith("implementa"):
+            errors.append(f"Truncated description detected in {rel_skill}")
+
+    if strict:
+        for md_path in sorted(skills_dir.rglob("*.md")):
+            if any(
+                part in IGNORED_SKILL_SCAN_DIRS or part.startswith(".")
+                for part in md_path.relative_to(skills_dir).parts
+            ):
+                continue
+            rel_md = md_path.relative_to(base_dir).as_posix()
+            try:
+                text = md_path.read_text(encoding="utf-8")
+            except Exception as e:
+                errors.append(f"Failed to read {rel_md}: {e}")
+                continue
+
+            for forbidden in FORBIDDEN_SKILL_PATTERNS:
+                if forbidden in text:
+                    errors.append(f"Forbidden pattern '{forbidden}' found in {rel_md}")
+
+            if rel_md == ".agents/skills/cluedoc/SKILL.md":
+                for cluedoc_forbidden in ("<!-- cluedoc:start -->", "without being asked"):
+                    if cluedoc_forbidden in text:
+                        errors.append(f"Protocol-conflicting pattern '{cluedoc_forbidden}' found in {rel_md}")
+
+            stripped = strip_code_blocks_and_inline(text)
+            for match in MD_LINK_RE.finditer(stripped):
+                raw_target = match.group(2).strip()
+                target = raw_target.split("#", 1)[0].strip()
+                if not target or target.startswith(("http://", "https://", "mailto:")):
+                    continue
+                resolved = (md_path.parent / target).resolve()
+                if not resolved.exists():
+                    errors.append(f"Broken relative markdown link '{raw_target}' in {rel_md}")
+
+            for match in SKILL_REL_PATH_RE.finditer(stripped):
+                ref_rel = match.group(0).rstrip(".,;:)")
+                if not (Path(base_dir) / ref_rel).exists():
+                    errors.append(f"Missing referenced skill path '{ref_rel}' in {rel_md}")
+
+    return errors
+
+
+def validate_agents_md(base_dir: Path | str, strict: bool = False) -> list[str]:
+    agents_md_path = Path(base_dir) / "AGENTS.md"
+    if not agents_md_path.is_file():
+        return []
+
+    errors: list[str] = []
+    try:
+        raw = agents_md_path.read_bytes()
+    except Exception as e:
+        return [f"Failed to read AGENTS.md: {e}"]
+
+    if raw.startswith(b"\xef\xbb\xbf"):
+        errors.append("UTF-8 BOM detected in AGENTS.md (must be UTF-8 without BOM)")
+        raw = raw[3:]
+
+    try:
+        text = raw.decode("utf-8")
+    except Exception as e:
+        errors.append(f"Invalid UTF-8 encoding in AGENTS.md: {e}")
+        return errors
+
+    stripped = PROJECT_CUSTOM_BLOCK_RE.sub("", text)
+    template_bytes = len(stripped.encode("utf-8"))
+    if template_bytes > AGENTS_MD_TEMPLATE_BUDGET_BYTES:
+        errors.append(
+            f"AGENTS.md template size {template_bytes} bytes exceeds "
+            f"{AGENTS_MD_TEMPLATE_BUDGET_BYTES}-byte template budget"
+        )
+
+    if strict and len(raw) > MAX_RULE_FILE_BYTES:
+        errors.append(
+            f"AGENTS.md total size {len(raw)} bytes exceeds {MAX_RULE_FILE_BYTES}-byte CLI inline rule limit"
+        )
+
+    has_leading_fm = text.startswith("---") or text.lstrip().startswith("---")
+    if has_leading_fm or strict:
+        if not text.startswith("---"):
+            errors.append("AGENTS.md missing leading YAML frontmatter delimiter '---' at byte 0")
+        else:
+            fm_match = re.match(r"\A---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n([\s\S]*)|\Z)", text)
+            if fm_match is None:
+                errors.append(
+                    "Invalid YAML frontmatter in AGENTS.md: File does not contain closing line-anchored '---' delimiter"
+                )
+            else:
+                fm_block = fm_match.group(1)
+                if "---" in fm_block:
+                    errors.append("AGENTS.md frontmatter 'description' must not contain '---'")
+                sanitized_text = text if "---" not in fm_block else (
+                    "---\n" + fm_block.replace("---", "___") + "\n---\n" + (fm_match.group(2) or "")
+                )
+                meta, body = parse_frontmatter(sanitized_text)
+                if not isinstance(meta, dict):
+                    errors.append(f"Invalid YAML frontmatter in AGENTS.md: {meta}")
+                else:
+                    raw_fm_lines = [
+                        ln for ln in fm_block.splitlines() if ln.strip() and not ln.strip().startswith("#")
+                    ]
+                    has_multiline_raw = any(
+                        ln.startswith((" ", "\t"))
+                        or ln.split(":", 1)[-1].strip() in (">", "|", ">-", "|-")
+                        for ln in raw_fm_lines
+                    )
+                    raw_desc = meta.get("description") if "description" in meta else meta.get("summary")
+                    if not isinstance(raw_desc, str) or not raw_desc.strip():
+                        errors.append(
+                            "AGENTS.md frontmatter must define a non-empty string 'description' (or 'summary')"
+                        )
+                    else:
+                        if "\n" in raw_desc or "\r" in raw_desc or has_multiline_raw:
+                            errors.append("AGENTS.md frontmatter 'description' must be a single-line string")
+                        if len(raw_desc.encode("utf-8")) > 1024:
+                            errors.append(
+                                f"AGENTS.md frontmatter 'description' exceeds 1024 UTF-8 bytes ({len(raw_desc.encode('utf-8'))} B)"
+                            )
+                        if "PROJECT-CUSTOM" in raw_desc.upper():
+                            errors.append("AGENTS.md frontmatter 'description' must not contain 'PROJECT-CUSTOM'")
+                    if not isinstance(body, str) or not body.strip():
+                        errors.append("Empty body in AGENTS.md")
+
+    return errors
+
+
+def validate_harness(strict=False, base_dir=None):
+    if base_dir is None:
+        base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+    else:
+        base_dir = os.path.abspath(str(base_dir))
+    base_path = Path(base_dir)
+    old_agents_dir = os.path.join(base_dir, "agents")
+    errors = []
+
+    if (base_path / ".agents" / "agents").exists():
+        errors.append(
+            "Retired custom agents directory '.agents/agents' must not exist under Terukirdo Protocol v6.0 "
+            "(#1890 post-revert 86.8% Turn-1 KV cache & anti-abuse shield); migrate roles to '.agents/skills/terukirdo-roles/personas/'."
+        )
+
+    roles_skill_dir = base_path / ".agents" / "skills" / "terukirdo-roles"
+    roles_skill_md = roles_skill_dir / "SKILL.md"
+    personas_dir = roles_skill_dir / "personas"
+
+    if not roles_skill_md.is_file():
+        errors.append("Missing 9-role skill definition file: .agents/skills/terukirdo-roles/SKILL.md")
+
+    if not personas_dir.is_dir():
+        errors.append("Missing 9-role personas directory: .agents/skills/terukirdo-roles/personas")
+    else:
+        for role in EXPECTED_AGENTS:
+            rel_persona = f".agents/skills/terukirdo-roles/personas/{role}.md"
+            persona_path = personas_dir / f"{role}.md"
+            if not persona_path.is_file():
+                errors.append(f"Missing persona file: {rel_persona}")
+                continue
+
+            try:
+                raw_bytes = persona_path.read_bytes()
+                if raw_bytes.startswith(b"\xef\xbb\xbf"):
+                    errors.append(f"UTF-8 BOM detected in {rel_persona}")
+                    raw_bytes = raw_bytes[3:]
+                content = raw_bytes.decode("utf-8")
+            except Exception as e:
+                errors.append(f"Failed to read {rel_persona}: {e}")
+                continue
+
+            metadata, body = parse_frontmatter(content)
+            if not isinstance(metadata, dict):
+                errors.append(f"Invalid frontmatter in {rel_persona}: {metadata}")
+                continue
+
+            role_id = metadata.get("role_id")
+            if role_id != role:
+                errors.append(f"Role ID mismatch in {rel_persona}: frontmatter role_id '{role_id}' != '{role}'")
+
+            display_name = metadata.get("display_name")
+            if not isinstance(display_name, str) or not display_name.strip():
+                errors.append(f"Missing or empty 'display_name' in {rel_persona} frontmatter")
+
+            description = metadata.get("description")
+            if not isinstance(description, str) or not description.strip():
+                errors.append(f"Missing or empty 'description' in {rel_persona} frontmatter")
+
+            carrier = metadata.get("carrier")
+            if carrier != "self":
+                errors.append(f"Invalid or missing carrier '{carrier}' in {rel_persona}: must be 'self'")
+
+            model_tier = metadata.get("model_tier")
+            if not isinstance(model_tier, str) or model_tier not in VALID_MODELS:
+                errors.append(
+                    f"Invalid or missing model_tier '{model_tier}' in {rel_persona}: must be one of {sorted(VALID_MODELS)}"
+                )
+            else:
+                expected_model = EXPECTED_AGENT_MODELS.get(role)
+                if expected_model and model_tier != expected_model:
+                    errors.append(
+                        f"Cross-Model tier mismatch in {rel_persona}: got '{model_tier}', expected '{expected_model}'"
+                    )
+
+            expected_access = "write" if role in WRITE_ROLES else "read_only"
+            access_mode = metadata.get("access_mode")
+            if access_mode != expected_access:
+                errors.append(
+                    f"Access mode mismatch in {rel_persona}: got '{access_mode}', expected '{expected_access}'"
+                )
+
+            expected_slash_only = role == "legion-commander"
+            slash_only = metadata.get("slash_only")
+            if not isinstance(slash_only, bool) or slash_only is not expected_slash_only:
+                errors.append(
+                    f"Invalid or missing boolean 'slash_only: {str(expected_slash_only).lower()}' in {rel_persona} frontmatter (got {slash_only!r})"
+                )
+
+            if not body.strip():
+                errors.append(f"Empty persona body in {rel_persona}")
+            else:
+                if role in ("first-reviewer", "tech-expert"):
+                    if "No Finding Quota" not in body:
+                        errors.append(f"Persona '{role}' missing required 'No Finding Quota' contract in {rel_persona}")
+                    if "4-Element Defect Contract" not in body:
+                        errors.append(
+                            f"Persona '{role}' missing required '4-Element Defect Contract' in {rel_persona}"
+                        )
+                if role in ("ralph-orchestrator", "legion-commander"):
+                    if "Subagent Handle Reuse" not in body:
+                        errors.append(
+                            f"Persona '{role}' missing required 'Subagent Handle Reuse' contract in {rel_persona}"
+                        )
+                    if "send_message" not in body:
+                        errors.append(
+                            f"Persona '{role}' missing required 'send_message' handle reuse rule in {rel_persona}"
+                        )
+                if role in ("universal-final-controller", "final-approach-control", "agy-worker", "legion-worker"):
+                    if "Baseline Test Integrity" not in body:
+                        errors.append(
+                            f"Persona '{role}' missing required 'Baseline Test Integrity' contract in {rel_persona}"
+                        )
+
+        expected_persona_files = {f"{r}.md" for r in EXPECTED_AGENTS}
+        for entry in sorted(personas_dir.iterdir(), key=lambda p: p.name):
+            if entry.is_file() and entry.suffix.lower() == ".md" and entry.name not in expected_persona_files:
+                errors.append(f"Unexpected persona file found: .agents/skills/terukirdo-roles/personas/{entry.name}")
 
     if os.path.isdir(old_agents_dir):
         for f in os.listdir(old_agents_dir):
             if f not in ["README.md", ".gitkeep"] and f.endswith(".md"):
                 errors.append(f"Stale duplicate agent file found in root agents/ directory: agents/{f}")
 
+    required_legion_scripts = [
+        os.path.join(".agents", "skills", "agent-legion", "scripts", "partition_validator.py"),
+        os.path.join(".agents", "skills", "agent-legion", "scripts", "legion_radio.py"),
+    ]
+    for rel_script in required_legion_scripts:
+        full_script = os.path.join(base_dir, rel_script)
+        if not os.path.isfile(full_script):
+            errors.append(f"Missing required Agent Legion script: {rel_script.replace(os.sep, '/')}")
+
+    if strict:
+        required_harness_scripts = [
+            os.path.join("scripts", "hermes_guest.py"),
+        ]
+        for rel_script in required_harness_scripts:
+            full_script = os.path.join(base_dir, rel_script)
+            if not os.path.isfile(full_script):
+                errors.append(f"Missing required harness script: {rel_script.replace(os.sep, '/')}")
+
+    errors.extend(validate_agents_md(base_path, strict=strict))
+    errors.extend(validate_rules_directory(base_dir))
+    errors.extend(validate_hooks_config(base_dir))
+    errors.extend(validate_skills_directory(base_dir, strict=strict))
+
     return errors
+
 
 if __name__ == "__main__":
     strict = "--strict" in sys.argv
     errors = validate_harness(strict=strict)
-    
+
     if errors:
         print("Harness Validation FAILED with following errors:", file=sys.stderr)
         for err in errors:

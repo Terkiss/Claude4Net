@@ -71,6 +71,14 @@ public static class CliServiceRegistration
         services.AddSingleton<ITool, FileReadTool>();
         services.AddSingleton<ITool, FileWriteTool>();
         services.AddSingleton<ITool, FileEditTool>();
+        services.AddSingleton<ITool, MultiEditTool>();
+        services.AddSingleton<ITool, ApplyPatchTool>();
+        services.AddSingleton<ITool, GrepTool>();
+        services.AddSingleton<ITool, GlobTool>();
+        services.AddSingleton<ITool, WebFetchTool>();
+        services.AddSingleton<ITool, WebSearchTool>();
+        services.AddSingleton<ITool, TodoTool>();
+        services.AddSingleton<ITool, BackgroundTaskTool>();
         services.AddSingleton<ITool, LsTool>();
         services.AddSingleton<ITool, CodeGraphTool>();
         services.AddSingleton<ITool, Claude4Net.Runtime.Actors.SubagentTool>();
@@ -83,7 +91,9 @@ public static class CliServiceRegistration
         // 스킬 관리 서비스
         services.AddSingleton<SkillRegistryService>(sp =>
         {
-            string ws = AppState.CurrentCwd ?? AppState.SystemBaseDir;
+            string ws = !string.IsNullOrWhiteSpace(AppState.CurrentCwd)
+                ? AppState.CurrentCwd
+                : (!string.IsNullOrWhiteSpace(AppState.SystemBaseDir) ? AppState.SystemBaseDir : Directory.GetCurrentDirectory());
             return new SkillRegistryService(ws);
         });
 

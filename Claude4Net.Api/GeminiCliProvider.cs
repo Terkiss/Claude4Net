@@ -491,42 +491,84 @@ Path: {wsPath}
         public static string NormalizeAgyModel(string? model)
         {
             if (string.IsNullOrWhiteSpace(model)) return string.Empty;
-            string key = model.Trim().ToLowerInvariant();
-            if (key.StartsWith("antigravity/"))
+
+            string trimmed = model.Trim();
+            bool hadAgyPrefix = false;
+            string stripped = trimmed;
+
+            if (stripped.StartsWith("antigravity/", StringComparison.OrdinalIgnoreCase))
             {
-                key = key["antigravity/".Length..].Trim();
+                stripped = stripped["antigravity/".Length..].Trim();
+                hadAgyPrefix = true;
             }
-            else if (key.StartsWith("agy/"))
+            else if (stripped.StartsWith("agy/", StringComparison.OrdinalIgnoreCase))
             {
-                key = key["agy/".Length..].Trim();
+                stripped = stripped["agy/".Length..].Trim();
+                hadAgyPrefix = true;
             }
+
+            if (string.IsNullOrWhiteSpace(stripped)) return string.Empty;
+            string key = stripped.ToLowerInvariant();
 
             return key switch
             {
-                "gemini-3.8-flash-high" or "gemini 3.8 flash (high)" => "Gemini 3.8 Flash (High)",
-                "gemini-3.8-flash-medium" or "gemini-3.8-flash-med" or "gemini 3.8 flash (medium)" => "Gemini 3.8 Flash (Medium)",
-                "gemini-3.8-flash-low" or "gemini 3.8 flash (low)" => "Gemini 3.8 Flash (Low)",
-                "gemini-3.8-flash" or "gemini 3.8 flash" => "Gemini 3.8 Flash (High)",
-                "gemini-3.7-flash-high" or "gemini 3.7 flash (high)" => "Gemini 3.7 Flash (High)",
-                "gemini-3.7-flash-medium" or "gemini-3.7-flash-med" or "gemini 3.7 flash (medium)" => "Gemini 3.7 Flash (Medium)",
-                "gemini-3.7-flash-low" or "gemini 3.7 flash (low)" => "Gemini 3.7 Flash (Low)",
-                "gemini-3.7-flash" or "gemini 3.7 flash" => "Gemini 3.7 Flash (High)",
-                "gemini-3.6-flash-high" or "gemini 3.6 flash (high)" => "Gemini 3.6 Flash (High)",
-                "gemini-3.6-flash-medium" or "gemini-3.6-flash-med" or "gemini 3.6 flash (medium)" => "Gemini 3.6 Flash (Medium)",
-                "gemini-3.6-flash-low" or "gemini 3.6 flash (low)" => "Gemini 3.6 Flash (Low)",
-                "gemini-3.6-flash" or "gemini 3.6 flash" => "Gemini 3.6 Flash (High)",
-                "gemini-3.5-flash-high" or "gemini 3.5 flash (high)" => "Gemini 3.5 Flash (High)",
-                "gemini-3.5-flash-medium" or "gemini-3.5-flash-med" or "gemini 3.5 flash (medium)" => "Gemini 3.5 Flash (Medium)",
-                "gemini-3.5-flash-low" or "gemini 3.5 flash (low)" => "Gemini 3.5 Flash (Low)",
-                "gemini-3.5-flash" or "gemini 3.5 flash" => "Gemini 3.5 Flash (High)",
-                "gemini-3.1-pro-high" or "gemini 3.1 pro (high)" => "Gemini 3.1 Pro (High)",
-                "gemini-3.1-pro-low" or "gemini 3.1 pro (low)" => "Gemini 3.1 Pro (Low)",
-                "gemini-3.1-pro" or "gemini 3.1 pro" => "Gemini 3.1 Pro (High)",
-                "claude-sonnet-4-6-thinking" or "claude-sonnet-4-6" or "claude-sonnet-4.6" or "claude sonnet 4.6 (thinking)" => "Claude Sonnet 4.6 (Thinking)",
-                "claude-opus-4-6-thinking" or "claude-opus-4-6" or "claude-opus-4.6" or "claude opus 4.6 (thinking)" => "Claude Opus 4.6 (Thinking)",
-                "gpt-oss-120b-high" or "gpt-oss 120b (high)" => "GPT-OSS 120B (High)",
-                "gpt-oss-120b-medium" or "gpt-oss-120b-med" or "gpt-oss-120b" or "gpt-oss 120b (medium)" => "GPT-OSS 120B (Medium)",
-                _ => model
+                // Active Antigravity CLI v1.5.23 20-Slug Catalog — Gemini 4 Carbon (3)
+                "gemini-4-carbon-high" or "gemini-4-carbon" or "gemini 4 carbon (high)" or "gemini 4 carbon" => "gemini-4-carbon-high",
+                "gemini-4-carbon-medium" or "gemini-4-carbon-med" or "gemini 4 carbon (medium)" => "gemini-4-carbon-medium",
+                "gemini-4-carbon-low" or "gemini 4 carbon (low)" => "gemini-4-carbon-low",
+
+                // Gemini 4 Neon (4)
+                "gemini-4-neon-xhigh" or "gemini 4 neon (xhigh)" => "gemini-4-neon-xhigh",
+                "gemini-4-neon-high" or "gemini-4-neon" or "gemini 4 neon (high)" or "gemini 4 neon" => "gemini-4-neon-high",
+                "gemini-4-neon-medium" or "gemini-4-neon-med" or "gemini 4 neon (medium)" => "gemini-4-neon-medium",
+                "gemini-4-neon-low" or "gemini 4 neon (low)" => "gemini-4-neon-low",
+
+                // Gemini 4 Hydrogen (4)
+                "gemini-4-hydrogen-xhigh" or "gemini 4 hydrogen (xhigh)" => "gemini-4-hydrogen-xhigh",
+                "gemini-4-hydrogen-high" or "gemini-4-hydrogen" or "gemini 4 hydrogen (high)" or "gemini 4 hydrogen" => "gemini-4-hydrogen-high",
+                "gemini-4-hydrogen-medium" or "gemini-4-hydrogen-med" or "gemini 4 hydrogen (medium)" => "gemini-4-hydrogen-medium",
+                "gemini-4-hydrogen-low" or "gemini 4 hydrogen (low)" => "gemini-4-hydrogen-low",
+
+                // Orchestrator (3)
+                "gemini-pro-orchestrator" or "orchestrator (carbon)" or "gemini-orchestrator" => "gemini-pro-orchestrator",
+                "gemini-pro-orchestrator-neon" or "orchestrator (neon)" => "gemini-pro-orchestrator-neon",
+                "gemini-pro-orchestrator-argon" or "orchestrator (argon)" => "gemini-pro-orchestrator-argon",
+
+                // External Claude 5.5 Frontier Models (6)
+                "claude-opus-5-5-high" or "claude-opus-5-5" or "claude-opus-5.5" or "claude-opus-5.5-high" or "claude opus 5.5 (high)" or "claude opus 5.5" => "claude-opus-5-5-high",
+                "claude-opus-5-5-medium" or "claude-opus-5-5-med" or "claude-opus-5.5-medium" or "claude-opus-5.5-med" or "claude opus 5.5 (medium)" => "claude-opus-5-5-medium",
+                "claude-opus-5-5-low" or "claude-opus-5.5-low" or "claude opus 5.5 (low)" => "claude-opus-5-5-low",
+                "claude-sonnet-5-5-high" or "claude-sonnet-5-5" or "claude-sonnet-5.5" or "claude-sonnet-5.5-high" or "claude sonnet 5.5 (high)" or "claude sonnet 5.5" => "claude-sonnet-5-5-high",
+                "claude-sonnet-5-5-medium" or "claude-sonnet-5-5-med" or "claude-sonnet-5.5-medium" or "claude-sonnet-5.5-med" or "claude sonnet 5.5 (medium)" => "claude-sonnet-5-5-medium",
+                "claude-sonnet-5-5-low" or "claude-sonnet-5.5-low" or "claude sonnet 5.5 (low)" => "claude-sonnet-5-5-low",
+
+                // Deterministic Legacy Remapping -> Active v1.5.23 Slugs
+                "gemini-3.1-pro-low" or "gemini 3.1 pro (low)" or "gemini-3.7-pro-low" or "gemini 3.7 pro (low)" => "gemini-4-carbon-low",
+                "gemini-3.1-pro-medium" or "gemini-3.1-pro-med" or "gemini 3.1 pro (medium)" or "gemini-3.7-pro-medium" or "gemini-3.7-pro-med" or "gemini 3.7 pro (medium)" => "gemini-4-carbon-medium",
+                "gemini-3.1-pro-high" or "gemini-3.1-pro" or "gemini 3.1 pro (high)" or "gemini 3.1 pro" or "gemini-3.7-pro-high" or "gemini-3.7-pro" or "gemini 3.7 pro (high)" or "gemini 3.7 pro" => "gemini-4-carbon-high",
+
+                "gemini-3.8-flash-medium" or "gemini-3.8-flash-med" or "gemini 3.8 flash (medium)" or
+                "gemini-3.7-flash-medium" or "gemini-3.7-flash-med" or "gemini 3.7 flash (medium)" or
+                "gemini-3.6-flash-medium" or "gemini-3.6-flash-med" or "gemini 3.6 flash (medium)" or
+                "gemini-3.5-flash-medium" or "gemini-3.5-flash-med" or "gemini 3.5 flash (medium)" => "gemini-4-hydrogen-medium",
+
+                "gemini-3.8-flash-low" or "gemini 3.8 flash (low)" or
+                "gemini-3.7-flash-low" or "gemini 3.7 flash (low)" or
+                "gemini-3.6-flash-low" or "gemini 3.6 flash (low)" or
+                "gemini-3.5-flash-low" or "gemini 3.5 flash (low)" => "gemini-4-hydrogen-low",
+
+                "gemini-3.8-flash-high" or "gemini-3.8-flash" or "gemini-3.8-flash-cyber" or "gemini 3.8 flash (high)" or "gemini 3.8 flash" or
+                "gemini-3.7-flash-high" or "gemini-3.7-flash" or "gemini 3.7 flash (high)" or "gemini 3.7 flash" or
+                "gemini-3.6-flash-high" or "gemini-3.6-flash" or "gemini 3.6 flash (high)" or "gemini 3.6 flash" or
+                "gemini-3.5-flash-high" or "gemini-3.5-flash" or "gemini 3.5 flash (high)" or "gemini 3.5 flash" => "gemini-4-hydrogen-high",
+
+                "claude-sonnet-4-6-thinking" or "claude-sonnet-4-6" or "claude-sonnet-4.6" or "claude-sonnet-4.6-thinking" or "claude sonnet 4.6 (thinking)" or "claude sonnet 4.6" => "claude-sonnet-5-5-high",
+                "claude-opus-4-6-thinking" or "claude-opus-4-6" or "claude-opus-4.6" or "claude-opus-4.6-thinking" or "claude opus 4.6 (thinking)" or "claude opus 4.6" => "claude-opus-5-5-high",
+
+                "gpt-oss-120b-medium" or "gpt-oss-120b-med" or "gpt-oss 120b (medium)" => "gemini-4-neon-medium",
+                "gpt-oss-120b-high" or "gpt-oss-120b" or "gpt-oss 120b (high)" or "gpt-oss 120b" => "gemini-4-neon-high",
+
+                _ => hadAgyPrefix ? stripped : trimmed
             };
         }
     }
