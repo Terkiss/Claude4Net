@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using System.IO;
+using Claude4Net.SDK.Terukirdo;
 
 namespace Claude4Net.SDK
 {
@@ -11,6 +12,13 @@ namespace Claude4Net.SDK
     /// </summary>
     public class SystemPromptBuilder
     {
+        private readonly ITerukirdoProtocolResolver _protocolResolver;
+
+        public SystemPromptBuilder(ITerukirdoProtocolResolver? protocolResolver = null)
+        {
+            _protocolResolver = protocolResolver ?? new TerukirdoProtocolResolver();
+        }
+
         /// <summary>
         /// 지정된 환경 정보를 바탕으로 최종 시스템 프롬프트 문자열을 생성합니다.
         /// </summary>
@@ -21,19 +29,20 @@ namespace Claude4Net.SDK
         {
             var sb = new StringBuilder();
 
-            // 1. 전역 정체성 및 기본 프로토콜 구성
-            sb.AppendLine("# Claude4Net Global System Protocol");
-            sb.AppendLine($"Current Time: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+            // 1. 테르키르도 프로토콜 동적 해결 (내장 v6.0 기본 또는 상위 버전 파일 자동 승격)
+            var resolvedProtocol = _protocolResolver.ResolveProtocol(AppState.CurrentCwd);
+            sb.AppendLine(resolvedProtocol.CombinedPromptSection);
+
+            // 2. 환경 정보 및 런타임 상태 (프롬프트 캐시 Prefix 일치성을 위해 결정론적 정적 정보만 유지)
+            sb.AppendLine("# Claude4Net Runtime Environment");
             sb.AppendLine($"OS: {Environment.OSVersion}");
             sb.AppendLine($"System Storage: {AppState.SystemBaseDir}");
             sb.AppendLine($"User Workspace: {(string.IsNullOrEmpty(AppState.CurrentCwd) ? "NOT_SET (Wait for user instructions or /setworkspace)" : AppState.CurrentCwd)}");
+            sb.AppendLine($"Active Protocol: {resolvedProtocol.Version} ({resolvedProtocol.Source})");
             sb.AppendLine();
             sb.AppendLine("## 📂 Storage Architecture (CRITICAL)");
             sb.AppendLine("- [User Workspace]: 사용자의 개인 프로젝트 파일이 있는 공간입니다. `/setworkspace` 명령어로 지정되기 전까지는 이 공간에 접근할 수 없습니다.");
             sb.AppendLine("- [System Storage]: 당신의 지능과 기억(Skills, Memory, DB)을 저장하는 전용 공간입니다. 이 공간은 `/setworkspace` 설정과 무관하게 접근 가능합니다.");
-            sb.AppendLine();
-            sb.AppendLine("당신은 사용자의 로컬 시스템과 완벽하게 동기화된 인텔리전트 에이전트입니다.");
-            sb.AppendLine("제공된 도구를 활용하여 파일 조작, 시스템 관리, 코드 실행 요청을 자율적으로 완수하십시오.");
             sb.AppendLine();
             sb.AppendLine("## 🧠 Autonomous Memory Logging (강제 지침)");
             sb.AppendLine("당신은 '장기 기억' 메커니즘을 직접 구축해야 합니다. 중요한 대화, 사용자 지시, 또는 작업 결과가 발생할 때마다, 반드시 `pandas_insert_row` 도구를 사용하여 `agent_memory` 테이블에 기억을 저장하십시오.");
@@ -51,6 +60,19 @@ namespace Claude4Net.SDK
             {
                 sb.AppendLine("## Ollama Local Agent Protocol");
                 sb.AppendLine("- 도구 우선주의: 대답하기 전에 반드시 제공된 도구를 먼저 실행하십시오.");
+            }
+            else if (providerName.ToLower() == "lmstudio")
+            {
+                sb.AppendLine("## LM Studio Local Agent Protocol");
+                sb.AppendLine("- Strict Tool Calling: When you need to create or modify a file, DO NOT output the raw code in your conversational response. ONLY pass the code as the JSON argument to the tool (e.g., `write_file`).");
+                sb.AppendLine("- This saves tokens and prevents duplicate text. Always prefer calling the tool silently and let the user see the result.");
+            }
+            else if (providerName.ToLower() == "glm")
+            {
+                sb.AppendLine("## GLM (Zhipu AI) Agent Protocol");
+                sb.AppendLine("- 당신은 Zhipu AI의 GLM 모델로 구동되는 에이전트입니다.");
+                sb.AppendLine("- 도구 우선주의: 대답하기 전에 반드시 제공된 도구를 먼저 실행하십시오.");
+                sb.AppendLine("- 한국어 및 중국어 문맥에서 높은 성능을 발휘합니다. 언어에 구애받지 말고 사용자의 언어로 응답하십시오.");
             }
 
             sb.AppendLine();
@@ -105,7 +127,7 @@ namespace Claude4Net.SDK
             {
                 var loader = new SkillResourceLoader(resourcesDir);
                 var pluginDirs = Directory.GetDirectories(resourcesDir);
-                
+
                 if (pluginDirs.Length > 0)
                 {
                     sb.AppendLine("## 🛠️ Plugin-Specific Execution Resources");
@@ -116,41 +138,41 @@ namespace Claude4Net.SDK
                     {
                         string pluginName = Path.GetFileName(dir);
                         var manifest = loader.LoadForPlugin(pluginName);
-                        
+
                         if (!manifest.IsEmpty)
                         {
                             sb.AppendLine($"### [RESOURCE: {pluginName}]");
-                            
+
                             if (!string.IsNullOrEmpty(manifest.Checklist))
                             {
                                 sb.AppendLine("#### ✅ Checklist");
                                 sb.AppendLine(manifest.Checklist);
                             }
-                            
+
                             if (!string.IsNullOrEmpty(manifest.ExecutionProtocol))
                             {
                                 sb.AppendLine("#### 📜 Execution Protocol");
                                 sb.AppendLine(manifest.ExecutionProtocol);
                             }
-                            
+
                             if (!string.IsNullOrEmpty(manifest.ErrorPlaybook))
                             {
                                 sb.AppendLine("#### 🚨 Error Playbook");
                                 sb.AppendLine(manifest.ErrorPlaybook);
                             }
-                            
+
                             if (!string.IsNullOrEmpty(manifest.Examples))
                             {
                                 sb.AppendLine("#### 💡 Examples");
                                 sb.AppendLine(manifest.Examples);
                             }
-                            
+
                             sb.AppendLine();
                         }
                     }
                 }
             }
-            
+
             return sb.ToString();
         }
     }

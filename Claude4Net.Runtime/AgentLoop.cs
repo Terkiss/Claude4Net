@@ -7,19 +7,19 @@ using Microsoft.Extensions.DependencyInjection;
 using System.Net.Http;
 using Spectre.Console;
 using Claude4Net.SDK;
+using Claude4Net.SDK.Events;
 using System.Text.Json;
 using Claude4Net.Api;
 using System.Diagnostics;
 using System.IO;
 using System.Text.RegularExpressions;
 using TeruTeruPandas.Core;
+using Claude4Net.Runtime.Services;
+using Claude4Net.Runtime.Handlers;
+using FailurePattern = Claude4Net.Runtime.Services.FailurePattern;
 
 namespace Claude4Net.Runtime
 {
-    /// <summary>
-    /// Claude4Net의 핵심 실행 엔진으로, 에이전트의 사고-행동-관찰(Reasoning Loop) 과정을 총괄합니다.
-    /// 입력 처리, 스마트 라우팅, RAG 검색, 도구 실행 및 자가 치유를 위한 궤적 수집을 담당합니다.
-    /// </summary>
     public class AgentLoop
     {
         private readonly ToolOrchestrator _orchestrator;
@@ -27,29 +27,85 @@ namespace Claude4Net.Runtime
         private readonly IInputBroker _broker;
         private readonly ISmartRouter _router;
         private readonly IEmbeddingProvider? _embedding;
+        private IAgentEventStore CurrentEventStore => new FileAgentEventStore(AppState.CurrentCwd ?? Directory.GetCurrentDirectory());
+        private readonly IAgentEventBroadcaster? _broadcaster;
+        private readonly IAgentRunObserver _observer;
 
-        /// <summary>
-        /// AgentLoop의 새 인스턴스를 초기화합니다.
-        /// </summary>
-        /// <param name="orchestrator">도구 실행을 관리하는 오케스트레이터</param>
-        /// <param name="serviceProvider">의존성 주입 서비스를 위한 프로바이더</param>
-        /// <param name="broker">사용자 입력을 수신하는 브로커</param>
-        /// <param name="router">LLM 요청을 적절한 프로바이더로 전달하는 라우터</param>
-        /// <param name="embedding">RAG를 위한 임베딩 프로바이더 (선택 사항)</param>
-        public AgentLoop(ToolOrchestrator orchestrator, IServiceProvider serviceProvider, IInputBroker broker, ISmartRouter router, IEmbeddingProvider? embedding = null)
+        private readonly RAGService _rag;
+        private readonly TelemetryService _telemetry;
+        private readonly ISelfHealingService _selfHealing;
+        private readonly IAppState _appState;
+
+        private AgentSessionStore? _sessionStore;
+        private long _currentVersion = 0;
+        private readonly OscillationDetector _oscillationDetector = new();
+        private ILLMProvider? _resumedProvider;
+
+        private string _lastResponseText = string.Empty;
+        private int _lastTurnToolCallCount = 0;
+
+        public AgentLoop(
+            ToolOrchestrator orchestrator,
+            IServiceProvider serviceProvider,
+            IInputBroker broker,
+            ISmartRouter router,
+            RAGService rag,
+            TelemetryService telemetry,
+            ISelfHealingService selfHealing,
+            IAppState appState,
+            IEmbeddingProvider? embedding = null,
+            IAgentEventBroadcaster? broadcaster = null,
+            IAgentRunObserver? observer = null)
         {
             _orchestrator = orchestrator;
             _serviceProvider = serviceProvider;
             _broker = broker;
             _router = router;
+            _rag = rag;
+            _telemetry = telemetry;
+            _selfHealing = selfHealing;
+            _appState = appState;
             _embedding = embedding;
+            _broadcaster = broadcaster;
+            _observer = observer ?? NullAgentRunObserver.Instance;
         }
 
-        /// <summary>
-        /// 메인 메시지 수신 루프를 시작합니다.
-        /// 사용자의 입력을 대기하고, 입력 유형에 따라 시스템 명령 처리 또는 LLM 추론 프로세스를 수행합니다.
-        /// </summary>
-        /// <param name="ct">취소 토큰</param>
+        public static AgentLoop CreateForTest(
+            ToolOrchestrator orchestrator,
+            IServiceProvider serviceProvider,
+            IInputBroker broker,
+            ISmartRouter router,
+            IAppState appState,
+            IEmbeddingProvider? embedding = null,
+            IAgentEventBroadcaster? broadcaster = null,
+            IAgentRunObserver? observer = null)
+        {
+            return new AgentLoop(orchestrator, serviceProvider, broker, router, new RAGService(embedding), new TelemetryService(), new Claude4Net.Runtime.Services.SelfHealingService(), appState, embedding, broadcaster, observer);
+        }
+
+        private async Task ReportAsync(IAgentRunEvent e)
+        {
+            try { await _observer.OnEventAsync(e); }
+            catch (Exception ex) { AnsiConsole.MarkupLine($"[red]Warning: Observer failed:[/] {Markup.Escape(ex.Message)}"); }
+        }
+
+        private async Task EnsureSessionInitializedAsync(string providerName, string modelName)
+        {
+            if (string.IsNullOrEmpty(AppState.CurrentCwd)) return;
+            if (_sessionStore != null && _sessionStore.WorkspaceRoot == AppState.CurrentCwd && _sessionStore.SessionId == AppState.SessionId) return;
+            _sessionStore = new AgentSessionStore(AppState.CurrentCwd, AppState.SessionId);
+            await _sessionStore.InitializeAsync(new AgentSessionRecord { SessionId = AppState.SessionId, StartTime = DateTime.UtcNow, Provider = providerName, Model = modelName, PermissionMode = AppState.CurrentPermissionMode, WorkspacePath = AppState.CurrentCwd });
+            if (_observer is NullAgentRunObserver) AnsiConsole.MarkupLine($"[grey]Session initialized:[/] [link]{_sessionStore.SessionDir}[/]");
+            await AppendEventAsync(new SessionStartedEvent { WorkspacePath = AppState.CurrentCwd, Provider = providerName, Model = modelName });
+        }
+
+        private async Task SyncTaskBoardAsync()
+        {
+            if (_sessionStore == null) return;
+            var board = new AgentTaskBoardRecord { SessionId = AppState.SessionId, LastUpdatedAt = DateTime.UtcNow, Tasks = AppState.Tasks.Values.Select(t => new AgentTaskRecord { Id = t.Id, Title = t is CoordinateTask ct ? ct.Title : t.Id, Description = t is CoordinateTask ct2 ? ct2.Description : t.Type, Status = t.Status, AssignedAgent = t is CoordinateTask ct3 ? ct3.AssignedAgent : null }).ToList() };
+            await _sessionStore.SaveTaskBoardAsync(board);
+        }
+
         public async Task ListenAsync(CancellationToken ct = default)
         {
             AnsiConsole.MarkupLine("[bold cyan][[Agent]][/] Consumer loop started. Waiting for messages...");
@@ -57,518 +113,248 @@ namespace Claude4Net.Runtime
             {
                 try
                 {
-                    // 1. 사용자 입력 수신
                     var context = await _broker.ReadAsync(ct);
                     string finalPrompt = context.Text;
 
-                    // 2. 특수 명령 처리: !reflect (자가 성찰 및 가이드 업데이트)
                     if (finalPrompt.Trim().ToLower() == "!reflect")
                     {
-                        AnsiConsole.MarkupLine("[bold cyan]Analyzing agent_trajectories...[/]");
-                        string diagnosis = await GenerateReflectionSummaryAsync();
-                        if (string.IsNullOrEmpty(diagnosis))
-                        {
-                            AnsiConsole.MarkupLine("[red]분석할 궤적(agent_trajectories) 데이터가 없습니다.[/]");
-                            await context.Output.WriteAsync("No trajectories found to reflect on.");
-                            Console.Write("\n> ");
-                            continue;
-                        }
-                        
-                        // 진단 결과를 바탕으로 Self-Healing 가이드 업데이트
-                        SelfHealingService.Instance.UpdateGuide(diagnosis);
-                        AnsiConsole.MarkupLine("[bold green]SELF_HEAL_GUIDE.md updated successfully.[/]");
-
-                        finalPrompt = "당신의 최근 궤적 통계 진단서입니다.\n\n" + diagnosis + "\n\n이 데이터 기반 실패 통계를 바탕으로 작업 방식을 성찰 및 재설계하고 자율적으로 `Skills` 폴더 내에 마크다운 파일(예: `Skills/SKILL.md`)을 생성/업데이트하여 피드백 루프를 완성하세요. Skills 폴더가 없다면 우선 생성하십시오. 가이드라인은 반드시 마크다운 포맷으로 구체적으로 작성하세요. 업데이트 후 핵심 변경사항을 한국어로 보고하세요.";
+                        string diagnosis = await _telemetry.GenerateReflectionSummaryAsync();
+                        if (string.IsNullOrEmpty(diagnosis)) { await context.Output.WriteAsync("No trajectories found."); Console.Write("\n> "); continue; }
+                        _selfHealing.UpdateGuide(diagnosis);
+                        AnsiConsole.MarkupLine("[bold green]SELF_HEAL_GUIDE.md updated.[/]");
+                        finalPrompt = "Diagnosis result: " + diagnosis;
                     }
                     else
                     {
-                        // 3. 인텐트 기반 쿼리 라우팅 (예: 자연어를 시스템 명령어로 변환)
                         string? routedCommand = QueryRouter.Route(context.Text);
-
-                        // 4. 시스템 명령어 가로채기 및 처리
                         var effectiveContext = routedCommand != null ? new InputContext(routedCommand, context.Output, context.Approval) : context;
-                        if (await HandleSystemCommand(effectiveContext, ct))
-                        {
-                            Console.Write("\n> ");
-                            continue;
-                        }
+                        if (await HandleSystemCommand(effectiveContext, ct)) { Console.Write("\n> "); continue; }
                         finalPrompt = effectiveContext.Text;
                     }
 
-                    // 작업 공간 설정 확인 (보안 및 경로 기준점)
-                    if (string.IsNullOrEmpty(AppState.CurrentCwd))
-                    {
-                        AnsiConsole.MarkupLine("[bold red]Error:[/] Workspace is not set. Conversations are blocked. Use [bold]/setworkspace <path>[/] first.");
-                        await context.Output.WriteAsync("Error: Workspace is not set. Conversations are blocked. Use /setworkspace <path> first.");
-                        Console.Write("\n> ");
-                        continue;
-                    }
+                    if (string.IsNullOrEmpty(AppState.CurrentCwd)) { await context.Output.WriteAsync("Error: Workspace not set."); Console.Write("\n> "); continue; }
 
-                    // 5. Smart Routing: 입력의 복잡도와 비용, 성공률을 고려하여 최적의 LLM 선정
                     var decision = _router.Route(finalPrompt);
-                    ILLMProvider provider = decision.SelectedProvider switch
-                    {
-                        "gemini" => _serviceProvider.GetRequiredService<GeminiProvider>(),
-                        "gemini-cli" => _serviceProvider.GetRequiredService<GeminiCliProvider>(),
-                        "ollama" => _serviceProvider.GetRequiredService<OllamaProvider>(),
-                        _ => _serviceProvider.GetRequiredService<ClaudeService>()
-                    };
+                    var providerRegistry = _serviceProvider.GetRequiredService<ProviderRegistry>();
+                    ILLMProvider provider = providerRegistry.CreateProvider(decision.SelectedProvider, _serviceProvider);
+                    await ReportAsync(new RoutingSelectedEvent(decision.SelectedProvider, decision.SelectedModel, decision.Reason ?? "Auto"));
+                    string relevantContext = await _rag.RetrieveRelevantMemoriesAsync(finalPrompt);
+                    await RunAsync(relevantContext + finalPrompt, context.Output, provider, decision.SelectedModel, context.Approval, ct);
 
-                    AnsiConsole.MarkupLine($"[grey]Routing:[/] [bold cyan]{decision.SelectedProvider}[/] ([italic]{decision.SelectedModel}[/]) - [grey]{decision.Reason ?? "Auto"}[/]");
-
-                    // 6. RAG(Retrieval-Augmented Generation): 과거의 유사한 작업 기억 추출
-                    string relevantContext = await RetrieveRelevantMemoriesAsync(finalPrompt);
-                    if (!string.IsNullOrEmpty(relevantContext))
+                    // ── Autonomous Goal Post-Turn Loop Evaluation ──
+                    if (AppState.ActiveGoal != null && AppState.ActiveGoal.IsActive)
                     {
-                        AnsiConsole.MarkupLine("[bold blue]🧠 Context Retrieved:[/] Found relevant past interactions in agent_memory.");
+                        GoalDispatcher.UpdateTurnResult(_lastTurnToolCallCount, _lastResponseText.Length);
+                        bool statusChanged = GoalDispatcher.CheckCompletionMarkers(_lastResponseText);
+
+                        if (statusChanged)
+                        {
+                            if (AppState.ActiveGoal.Status == GoalStatus.Completed)
+                            {
+                                AnsiConsole.MarkupLine($"\n[bold green]🎉 [[Goal Completed]] 목표가 성공적으로 완료되었습니다![/] [grey]({AppState.ActiveGoal.TurnCount} turns used)[/]");
+                                GoalDispatcher.Stop();
+                            }
+                            else if (AppState.ActiveGoal.Status == GoalStatus.Failed)
+                            {
+                                AnsiConsole.MarkupLine($"\n[bold red]⚠️ [[Goal Blocked/Failed]] 목표 수행이 차단되었거나 실패했습니다.[/]");
+                                GoalDispatcher.Stop();
+                            }
+                        }
+                        else
+                        {
+                            bool hasPendingUser = _broker.PendingCount > 0;
+                            bool willContinue = GoalDispatcher.TryContinue(_broker, hasPendingUser);
+                            if (willContinue)
+                            {
+                                string shortId = AppState.ActiveGoal.Id.Length >= 8 ? AppState.ActiveGoal.Id[..8] : AppState.ActiveGoal.Id;
+                                AnsiConsole.MarkupLine($"[grey]⏩ [Goal #{shortId}] Auto-advancing to turn {AppState.ActiveGoal.TurnCount}/{(AppState.ActiveGoal.MaxTurns > 0 ? AppState.ActiveGoal.MaxTurns.ToString() : "∞")}...[/]");
+                            }
+                            else if (AppState.ActiveGoal != null)
+                            {
+                                if (AppState.ActiveGoal.Status == GoalStatus.Stopped)
+                                {
+                                    AnsiConsole.MarkupLine($"\n[bold yellow]⏱️ [[Goal Budget Reached]] 최대 턴 수({AppState.ActiveGoal.MaxTurns}턴)에 도달하여 목표 수행이 일시 정지되었습니다.[/]");
+                                    GoalDispatcher.Stop();
+                                }
+                                else if (AppState.ActiveGoal.Status == GoalStatus.Failed)
+                                {
+                                    AnsiConsole.MarkupLine($"\n[bold red]⚠️ [[Goal Stalled]] 연속으로 진척이 없어({AppState.ActiveGoal.MaxNoProgressTurns}턴 연속) 자율 루프가 중단되었습니다.[/]");
+                                    GoalDispatcher.Stop();
+                                }
+                            }
+                        }
                     }
-                    string promptWithContext = relevantContext + finalPrompt;
-
-                    // 7. 사고-행동-관찰 루프 실행
-                    await RunAsync(promptWithContext, context.Output, provider, decision.SelectedModel, context.Approval, ct);
 
                     Console.Write("\n> ");
                 }
                 catch (OperationCanceledException) { break; }
-                catch (Exception ex)
-                {
-                    AnsiConsole.Console.Write(new Markup($"[bold red][[Agent]] Consumer Error:[/] {Markup.Escape(ex.Message)}\n"));
-                }
+                catch (Exception ex) { AnsiConsole.Console.Write(new Markup($"[bold red][[Agent]] Consumer Error:[/] {Markup.Escape(ex.Message)}\n")); }
             }
         }
 
-        /// <summary>
-        /// 사용자의 프롬프트와 관련된 과거 기록을 검색하여 컨텍스트를 증강합니다.
-        /// </summary>
-        private async Task<string> RetrieveRelevantMemoriesAsync(string userPrompt)
+        private async Task LogProgressAsync(string type, string? message = null, object? data = null)
         {
-            if (_embedding == null) return "";
-            
-            var sw = Stopwatch.StartNew();
-            float[]? targetVector = null;
-
-            // 단계 1: TeruTeruPandas L2 캐시(embedding_cache)에서 기존 임베딩 검색
-            targetVector = await PandasUniverseManager.Instance.ExecuteAsync(u =>
+            if (_sessionStore == null) return;
+            var evt = new AgentProgressEvent
             {
-                if (!u.ContainsTable("embedding_cache")) return null;
-                var df = u.GetTableOrThrow("embedding_cache");
-                for (int i = 0; i < df.RowCount; i++)
-                {
-                    if (df["Text"].GetValue(i)?.ToString() == userPrompt)
-                    {
-                        return df["Embedding"].GetValue(i) as float[];
-                    }
-                }
-                return null;
-            });
-
-            // 단계 2: 캐시에 없는 경우 API를 호출하여 임베딩 생성 및 저장
-            if (targetVector == null)
-            {
-                try { targetVector = await _embedding.GetEmbeddingAsync(userPrompt); } catch { }
-                
-                if (targetVector != null && targetVector.Length > 0)
-                {
-                    var vec = targetVector;
-                    _ = PandasUniverseManager.Instance.ExecuteAsync(u =>
-                    {
-                        if (!u.ContainsTable("embedding_cache")) return null!;
-                        var df = u.GetTableOrThrow("embedding_cache");
-                        var newRowCols = new Dictionary<string, TeruTeruPandas.Core.Column.IColumn>
-                        {
-                            ["Text"] = new TeruTeruPandas.Core.Column.StringColumn(new[] { userPrompt }),
-                            ["Embedding"] = new TeruTeruPandas.Core.Column.VectorColumn(new[] { vec }),
-                            ["LastUsed"] = new TeruTeruPandas.Core.Column.StringColumn(new[] { DateTime.Now.ToString("O") })
-                        };
-                        var newRowDf = new DataFrame(newRowCols);
-                        var updatedDf = TeruTeruPandas.Core.DataFrameJoinExtensions.Concat(new[] { df, newRowDf }, 0);
-                        u.AddOrUpdateTable("embedding_cache", updatedDf);
-                        return null!;
-                    });
-                }
-            }
-
-            // 단계 3: 벡터 유사도 기반 메모리 검색 (Vector Search)
-            string result = await PandasUniverseManager.Instance.ExecuteAsync(u =>
-            {
-                if (!u.ContainsTable("agent_memory")) return "";
-                var df = u.GetTableOrThrow("agent_memory");
-                if (df.RowCount == 0) return "";
-
-                DataFrame topMemories;
-
-                // 유효한 벡터가 있고 Embedding 컬럼이 존재하는 경우 SIMD 가속 코사인 유사도 계산
-                if (targetVector != null && targetVector.Length > 0 && df.Columns.Contains("Embedding"))
-                {
-                    var embCol = df["Embedding"];
-                    var validIndices = new List<int>();
-                    for (int i = 0; i < df.RowCount; i++)
-                    {
-                        if (embCol.GetValue(i) is float[] v && v.Length == targetVector.Length)
-                        {
-                            validIndices.Add(i);
-                        }
-                    }
-
-                    if (validIndices.Count > 0)
-                    {
-                        var filteredDf = df.Reorder(validIndices.ToArray());
-                        topMemories = filteredDf.OrderByDescendingCosineSimilarity("Embedding", targetVector).Head(3);
-                    }
-                    else
-                    {
-                        topMemories = SearchByKeywords(df, userPrompt);
-                    }
-                    
-                    // 유사도가 너무 낮거나 결과가 없는 경우 키워드 매칭으로 Fallback
-                    var topSim = topMemories.Columns.Contains("Similarity") ? (double)(topMemories["Similarity"].GetValue(0) ?? -1.0) : -1.0;
-                    if (topSim <= 0)
-                    {
-                        topMemories = SearchByKeywords(df, userPrompt);
-                    }
-                }
-                else
-                {
-                    // 단계 4: 벡터 검색이 불가능한 경우 키워드 매칭 수행
-                    topMemories = SearchByKeywords(df, userPrompt);
-                }
-
-                if (topMemories.RowCount == 0) return "";
-
-                var sb = new System.Text.StringBuilder();
-                sb.AppendLine("\n[시스템 주의: 과거 상호작용 기록 중 현재 요청과 관련된 내용이 발견되었습니다. 참고하십시오.]");
-                for (int i = 0; i < topMemories.RowCount; i++)
-                {
-                    sb.AppendLine($"--- 기록 (인덱스: {i}) ---");
-                    sb.AppendLine($"요청: {topMemories["UserPrompt"].GetValue(i)}");
-                    sb.AppendLine($"대응: {topMemories["AgentResponse"].GetValue(i)}");
-                }
-                sb.AppendLine("--------------------------------------------------------------------------\n");
-                return sb.ToString();
-            });
-
-            sw.Stop();
-            if (sw.ElapsedMilliseconds > 200)
-            {
-                AnsiConsole.MarkupLine($"[yellow]⚠ Performance Warning:[/] RAG retrieval took {sw.ElapsedMilliseconds}ms.");
-            }
-            return result;
+                AgentId = AppState.ActiveProvider,
+                Type = type,
+                Message = message,
+                Data = data
+            };
+            await _sessionStore.AppendProgressAsync(AppState.ActiveProvider, evt);
         }
 
-        /// <summary>
-        /// 프롬프트에서 추출된 키워드를 기반으로 메모리를 검색합니다.
-        /// </summary>
-        private DataFrame SearchByKeywords(DataFrame df, string userPrompt)
+        private async Task AppendEventAsync(IAgentEvent @event)
         {
-            var keywordsStr = ExtractKeywords(userPrompt);
-            if (string.IsNullOrEmpty(keywordsStr)) return df.Head(0);
-            var currentKeywords = keywordsStr.Split(',', StringSplitOptions.RemoveEmptyEntries);
-
-            var scored = new List<(int idx, int score)>();
-            for (int i = 0; i < df.RowCount; i++)
+            if (@event is AgentEventBase baseEv)
             {
-                var recordKeywordsStr = df.Columns.Contains("Keywords") ? df["Keywords"].GetValue(i)?.ToString() ?? "" : "";
-                var recordKeywords = recordKeywordsStr.Split(',', StringSplitOptions.RemoveEmptyEntries);
-                int score = recordKeywords.Intersect(currentKeywords).Count();
-                if (score > 0) scored.Add((i, score));
+                baseEv.Version = ++_currentVersion;
             }
-
-            if (!scored.Any()) return df.Head(0);
-            var indices = scored.OrderByDescending(x => x.score).ThenByDescending(x => x.idx).Take(3).Select(x => x.idx).ToArray();
-            return df.Reorder(indices);
-        }
-
-        /// <summary>
-        /// 수집된 에이전트 궤적(Trajectories)을 분석하여 도구 사용 통계 및 실패 원인을 분석합니다.
-        /// </summary>
-        private async Task<string> GenerateReflectionSummaryAsync()
-        {
-            return await PandasUniverseManager.Instance.ExecuteAsync(u =>
+            await CurrentEventStore.AppendEventAsync(AppState.SessionId, @event);
+            if (_broadcaster != null)
             {
-                if (!u.ContainsTable("agent_trajectories")) return "";
-                var df = u.GetTableOrThrow("agent_trajectories");
-                if (df.RowCount == 0) return "";
-
-                int totalCount = df.RowCount;
-
-                var toolNames = new List<string>();
-                var isErrors = new List<bool>();
-                var errorReasons = new List<string>();
-                var categories = new List<string>();
-
-                for (int i = 0; i < df.RowCount; i++)
-                {
-                    toolNames.Add(df["ToolName"].GetValue(i)?.ToString() ?? "");
-                    isErrors.Add(df["IsError"].GetValue(i)?.ToString() == "True");
-                    errorReasons.Add(df["ErrorReason"].GetValue(i)?.ToString() ?? "");
-                    categories.Add(df.Columns.Any(c => c == "Category") ? df["Category"].GetValue(i)?.ToString() ?? "Unknown" : "Unknown");
-                }
-
-                var stats = toolNames.Distinct().Select(tn =>
-                {
-                    var indices = toolNames.Select((n, idx) => (n, idx)).Where(x => x.n == tn).Select(x => x.idx).ToList();
-                    int total = indices.Count;
-                    int fails = indices.Count(idx => isErrors[idx]);
-                    return new { ToolName = tn, Total = total, Fails = fails, Rate = total > 0 ? (double)fails / total : 0 };
-                }).OrderByDescending(x => x.Rate).ThenByDescending(x => x.Fails).ToList();
-
-                var sb = new System.Text.StringBuilder();
-                sb.AppendLine("=== 지능형 통계 진단서 (DataUniverse Agent Trajectories) ===");
-                sb.AppendLine($"총 툴 호출 횟수: {totalCount}");
-                foreach (var s in stats)
-                {
-                    sb.AppendLine($"- {s.ToolName} : {s.Total}회 시도, {s.Fails}회 실패 (실패율 {s.Rate * 100:0.1}%)");
-                }
-
-                var failCategories = categories.Where(c => c != "Success" && c != "Unknown")
-                                               .GroupBy(c => c)
-                                               .OrderByDescending(g => g.Count());
-                
-                if (failCategories.Any())
-                {
-                    sb.AppendLine("\n실패 카테고리 분포:");
-                    foreach (var c in failCategories) sb.AppendLine($" - {c.Key}: {c.Count()}회");
-                }
-
-                var topErrors = errorReasons.Where(e => !string.IsNullOrWhiteSpace(e) && e.Length > 3)
-                                            .GroupBy(e => e)
-                                            .OrderByDescending(g => g.Count())
-                                            .Take(3);
-
-                if (topErrors.Any())
-                {
-                    sb.AppendLine("\n주요 발생 에러 내용 (Top 3):");
-                    foreach (var e in topErrors) sb.AppendLine($" - [{e.Count()}회 발생] {e.Key.Replace("\n", " ").Substring(0, Math.Min(150, e.Key.Length))}");
-                }
-
-                return sb.ToString();
-            });
-        }
-
-        /// <summary>
-        /// 시스템 명령어를 처리합니다. (!) 또는 (/)로 시작하는 명령어를 감지합니다.
-        /// </summary>
-        private async Task<bool> HandleSystemCommand(InputContext context, CancellationToken ct)
-        {
-            string text = context.Text.Trim();
-            if (!(text.StartsWith("!") || text.StartsWith("/"))) return false;
-
-            string[] parts = text.Split(' ', 2);
-            string baseCmd = parts[0].TrimStart('!', '/').ToLowerInvariant();
-
-            switch (baseCmd)
-            {
-                case "build":
-                    AnsiConsole.MarkupLine("[bold blue]Building project...[/]");
-                    await context.Output.WriteAsync("Build triggered.");
-                    return true;
-
-                case "test":
-                    AnsiConsole.MarkupLine("[bold blue]Running tests...[/]");
-                    await context.Output.WriteAsync("Test suite execution started.");
-                    return true;
-
-                case "clean":
-                    AnsiConsole.MarkupLine("[bold blue]Cleaning solution...[/]");
-                    await context.Output.WriteAsync("Solution clean started.");
-                    return true;
-
-                case "clear":
-                    Console.Clear();
-                    AnsiConsole.MarkupLine("[bold green]Console cleared.[/]");
-                    return true;
-
-                case "exit":
-                case "quit":
-                    AnsiConsole.MarkupLine("[bold yellow]System is shutting down safely... Goodbye![/]");
-                    await context.Output.WriteAsync("Agent is going offline.");
-                    return true;
-
-                case "login":
-                    var loginArgs = parts.Length > 1 ? parts[1].Split(' ', 2, StringSplitOptions.RemoveEmptyEntries) : Array.Empty<string>();
-
-                    if (loginArgs.Length == 0)
-                    {
-                        AnsiConsole.MarkupLine("[bold yellow]Usage:[/] !login <provider> [key]");
-                        await context.Output.WriteAsync("Usage: !login <provider> [key]");
-                        return true;
-                    }
-
-                    string providerName = loginArgs[0].ToLowerInvariant();
-
-                    if (providerName == "geminicli" || providerName == "gemini-cli")
-                    {
-                        AnsiConsole.MarkupLine("[bold cyan]Switching provider to Gemini CLI...[/]");
-                        AppState.ActiveProvider = "gemini-cli";
-                        AppState.IsProviderExplicitlySet = true;
-                        await context.Output.WriteAsync("Provider switched to Gemini CLI (gemini-cli). No API key required (OAuth handled by CLI).");
-                    }
-                    else
-                    {
-                        if (loginArgs.Length < 2)
-                        {
-                            AnsiConsole.MarkupLine($"[bold red]Error:[/] API key is required for provider '{providerName}'.");
-                            await context.Output.WriteAsync($"Error: API key is required for provider '{providerName}'.");
-                            return true;
-                        }
-
-                        string key = loginArgs[1];
-                        await AuthManager.SaveProviderKeyAsync(providerName, key);
-
-                        AppState.ActiveProvider = providerName;
-                        AppState.IsProviderExplicitlySet = true;
-                        AnsiConsole.MarkupLine($"[bold cyan]Switching provider to {providerName}...[/]");
-                        await context.Output.WriteAsync($"Provider switched to {providerName} and API key has been saved.");
-                    }
-                    return true;
-
-                case "tools":
-                    var tools = _orchestrator.GetTools();
-                    var table = new Table().Border(TableBorder.Rounded);
-                    table.AddColumn("[bold cyan]Tool Name[/]");
-                    table.AddColumn("[bold yellow]Description[/]");
-
-                    foreach (var tool in tools.OrderBy(t => t.Name))
-                    {
-                        table.AddRow(Markup.Escape(tool.Name), Markup.Escape(tool.Description ?? "No description"));
-                    }
-                    AnsiConsole.Write(table);
-                    await context.Output.WriteAsync($"Loaded tools: {string.Join(", ", tools.Select(t => t.Name))}");
-                    return true;
-
-                case "reload":
-                    string pluginsDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "plugins");
-                    _orchestrator.ReloadDynamicPlugins(pluginsDir);
-
-                    AnsiConsole.MarkupLine($"[bold green]Dynamic plugins have been fully hot-reloaded from RAM! ({pluginsDir})[/]");
-                    await context.Output.WriteAsync("System plugins metadata and runtime assemblies refreshed.");
-                    return true;
-
-                case "prune":
-                    int days = 7;
-                    if (parts.Length > 1 && int.TryParse(parts[1], out int d)) days = d;
-                    AnsiConsole.MarkupLine($"[bold cyan]Pruning agent_trajectories older than {days} days...[/]");
-                    await SelfHealingService.Instance.PruneTrajectoriesAsync(days);
-                    await context.Output.WriteAsync($"Trajectory pruning completed (Retention: {days} days).");
-                    return true;
-
-                case "status":
-                    var process = Process.GetCurrentProcess();
-                    long memoryUsed = GC.GetTotalMemory(false) / 1024 / 1024;
-
-                    var grid = new Grid();
-                    grid.AddColumn(new GridColumn().NoWrap());
-                    grid.AddColumn(new GridColumn().Padding(2, 0, 0, 0));
-
-                    grid.AddRow("[bold cyan]OS:[/]", Markup.Escape(Environment.OSVersion.ToString()));
-                    grid.AddRow("[bold cyan]Active Provider:[/]", Markup.Escape(AppState.ActiveProvider));
-                    grid.AddRow("[bold cyan]Active Model:[/]", Markup.Escape(AppState.ActiveModel));
-                    grid.AddRow("[bold cyan]Memory Usage:[/]", $"{memoryUsed} MB");
-                    grid.AddRow("[bold cyan]Loaded Tools:[/]", _orchestrator.GetTools().Count.ToString());
-                    grid.AddRow("[bold cyan]YOLO Mode:[/]", AppState.CurrentPermissionMode == PermissionMode.Yolo ? "[red]ON[/]" : "[green]OFF[/]");
-
-                    var panel = new Panel(grid)
-                    {
-                        Header = new PanelHeader("System Status"),
-                        Border = BoxBorder.Rounded,
-                        Padding = new Padding(1, 1, 1, 1)
-                    };
-                    AnsiConsole.Write(panel);
-                    await context.Output.WriteAsync($"System Status: {AppState.ActiveProvider}/{AppState.ActiveModel}, Memory: {memoryUsed}MB");
-                    return true;
-
-                case "save":
-                    try
-                    {
-                        if (string.IsNullOrEmpty(AppState.CurrentCwd))
-                        {
-                            AnsiConsole.MarkupLine("[bold red]Error:[/] Workspace is not set. Use [bold]/setworkspace <path>[/] before saving context.");
-                            await context.Output.WriteAsync("Error: Workspace is not set. Context save aborted.");
-                            return true;
-                        }
-
-                        ILLMProvider provider;
-                        if (AppState.ActiveProvider == "gemini") provider = _serviceProvider.GetRequiredService<GeminiProvider>();
-                        else if (AppState.ActiveProvider == "ollama") provider = _serviceProvider.GetRequiredService<OllamaProvider>();
-                        else provider = _serviceProvider.GetRequiredService<ClaudeService>();
-
-                        var history = provider.GetHistory();
-                        string dateStr = DateTime.Now.ToString("yyyyMMdd");
-                        string fileName = $"context_{dateStr}.json";
-                        string fullPath = Path.Combine(AppState.CurrentCwd, fileName);
-
-                        string json = JsonSerializer.Serialize(history, new JsonSerializerOptions { WriteIndented = true });
-                        await File.WriteAllTextAsync(fullPath, json);
-
-                        AnsiConsole.MarkupLine($"[bold green]Context saved to:[/] [underlined]{Markup.Escape(fullPath)}[/]");
-                        await context.Output.WriteAsync($"Conversation context saved to {fileName}");
-                    }
-                    catch (Exception ex)
-                    {
-                        AnsiConsole.MarkupLine($"[bold red]Error saving context:[/] {Markup.Escape(ex.Message)}");
-                    }
-                    return true;
+                await _broadcaster.BroadcastAsync(@event);
             }
-
-            return false;
         }
 
-        /// <summary>
-        /// 다중 턴 추론 루프를 실행합니다. LLM의 응답과 도구 호출을 반복적으로 처리합니다.
-        /// </summary>
-        /// <param name="userPrompt">사용자 입력 프롬프트</param>
-        /// <param name="output">결과를 출력할 핸들러</param>
-        /// <param name="provider">사용할 LLM 프로바이더</param>
-        /// <param name="model">사용할 모델 이름</param>
-        /// <param name="approval">사용자 승인 핸들러</param>
-        /// <param name="ct">취소 토큰</param>
         public async Task RunAsync(string userPrompt, IOutputHandler output, ILLMProvider provider, string model, IUserApprovalHandler? approval = null, CancellationToken ct = default)
         {
-            string currentPrompt = userPrompt;
+            if (DryRunEngine.IsActive)
+            {
+                DryRunEngine.Clear();
+            }
+            var runStartTime = DateTime.UtcNow;
+            await ReportAsync(new RunStartedEvent(AppState.SessionId, provider.Name, model, userPrompt));
+            _selfHealing.ResetReflectionDepth();
+            await EnsureSessionInitializedAsync(provider.Name, model);
+
+            if (_sessionStore != null && (provider.GetHistory()?.Count ?? 0) == 0)
+            {
+                var restoredHistory = await _sessionStore.LoadConversationHistoryAsync();
+                if (restoredHistory.Count > 0)
+                {
+                    provider.SetHistory(restoredHistory);
+                }
+            }
+
+            await LogProgressAsync("UserPrompt", message: userPrompt);
+            await AppendEventAsync(new UserPromptReceivedEvent { Prompt = userPrompt });
+
+            string expandedPrompt = PromptMentionExpander.ExpandFileMentions(userPrompt, AppState.CurrentCwd);
+            string currentPrompt = expandedPrompt;
+
+            string initialGuide = _selfHealing.GetGuide();
+            if (!string.IsNullOrEmpty(initialGuide) && !initialGuide.Contains("No active self-healing guidelines"))
+            {
+                currentPrompt = initialGuide + "\n\n" + expandedPrompt;
+            }
+
             bool isFirstTurn = true;
             int turnCount = 0;
-            const int MAX_TURNS = 200; // 무한 루프 방지를 위한 Circuit Breaker
+            const int MAX_TURNS = 200;
 
             var sw = Stopwatch.StartNew();
             bool hasError = false;
             string lastTurnResponse = "";
 
-            // --- 사고-행동-관찰(Reasoning) 루프 시작 ---
             while (!ct.IsCancellationRequested && turnCount < MAX_TURNS)
             {
+                var allEvents = await CurrentEventStore.GetEventsAsync(AppState.SessionId);
+                var recentEventsList = allEvents.ToList();
+                var pattern = _selfHealing.ClassifyPattern(recentEventsList.TakeLast(10).Cast<object>());
+                if (pattern != Claude4Net.Runtime.Services.FailurePattern.None)
+                {
+                    if (_selfHealing.IncrementReflectionDepth())
+                    {
+                        var directive = _selfHealing.GenerateDirective(pattern);
+                        AnsiConsole.MarkupLine($"[bold yellow]?? Self-Healing Triggered:[/] Detected {pattern}. Injecting directive.");
+                        await LogProgressAsync("SelfHealing", message: $"Detected {pattern}", data: directive.Instruction);
+
+                        if (!isFirstTurn)
+                        {
+                            provider.AddMessage(new { role = "user", content = $"[SELF-HEALING] {directive.Instruction}" });
+                        }
+                    }
+                    else
+                    {
+                        AnsiConsole.MarkupLine("[bold red]?? Max Reflection Depth Reached. Switching Strategy...[/]");
+                        await LogProgressAsync("StrategySwitch", message: "Max reflection depth reached. Switching strategy.");
+                        provider.AddMessage(new { role = "user", content = "CRITICAL: Previous strategy failed repeatedly. Abandon current approach and try a fundamentally different one." });
+                    }
+                }
+
+                var history = provider.GetHistory();
+                int currentTokens = provider.TokenCounter.CountTokens(history);
+                int limit = provider.ContextLimit;
+
+                if (currentTokens > limit * 0.8)
+                {
+                    AnsiConsole.MarkupLine($"[yellow]?? Context limit reached ({currentTokens}/{limit}). Compressing...[/]");
+                    var compressedHistory = ContextCompressor.Compress(history.ToList(), provider.TokenCounter, limit);
+                    provider.SetHistory(compressedHistory);
+                    int compressedTokens = provider.TokenCounter.CountTokens(compressedHistory);
+                    AnsiConsole.MarkupLine($"[green]?? Context compressed: {currentTokens} -> {compressedTokens} tokens.[/]");
+                    await LogProgressAsync("ContextCompressed", message: $"Compressed from {currentTokens} to {compressedTokens} tokens.");
+                }
+
                 turnCount++;
+                await ReportAsync(new ThinkingStartedEvent(turnCount));
                 var toolCalls = new List<ToolUseRequest>();
+
                 var turnTextBuilder = new System.Text.StringBuilder();
 
                 try
                 {
                     string providerName = Markup.Escape(provider.Name);
-                    AnsiConsole.Markup($"[grey]Thinking... ({providerName} T{turnCount}) [/]");
+                    if (_observer is NullAgentRunObserver)
+                        AnsiConsole.Markup($"[grey]Thinking... ({providerName} T{turnCount}) [/]");
+                    await LogProgressAsync("ThinkingStart", message: $"Turn {turnCount}");
 
-                    // 단계 1: LLM에게 현재 상황을 전달하고 스트리밍 응답 수신
                     string turnPrompt = isFirstTurn ? currentPrompt : "Proceed based on previous tool results.";
-                    
-                    // Gemini fix: Do not add regular user prompt immediately after function response
-                    if (!isFirstTurn && (provider.Name == "gemini" || provider.Name == "gemini-cli"))
+
+                    if (!isFirstTurn && (provider.Name == "gemini" || provider.Name == "gemini-cli" || provider.Name == "qwen" || provider.Name == "alibaba"))
                     {
                         turnPrompt = "";
                     }
+
+                    bool isInsideThinking = false;
 
                     await foreach (var evt in provider.StreamQueryAsync(turnPrompt, model: model, ct: ct))
                     {
                         if (evt.Type == LLMStreamEventType.TextDelta && !string.IsNullOrEmpty(evt.Delta))
                         {
-                            if (turnTextBuilder.Length == 0) Console.WriteLine();
-                            Console.Write(evt.Delta);
+                            if (_observer is NullAgentRunObserver && isInsideThinking)
+                            {
+                                Console.Write("**\n");
+                                isInsideThinking = false;
+                            }
+                            if (turnTextBuilder.Length == 0 && _observer is NullAgentRunObserver) Console.WriteLine();
+                            if (_observer is NullAgentRunObserver) Console.Write(evt.Delta);
                             turnTextBuilder.Append(evt.Delta);
+                            await ReportAsync(new TextDeltaEvent(evt.Delta));
                         }
                         else if (evt.Type == LLMStreamEventType.ThinkingDelta)
                         {
-                            Console.Write(".");
+                            if (_observer is NullAgentRunObserver)
+                            {
+                                if (!isInsideThinking)
+                                {
+                                    Console.Write("**");
+                                    isInsideThinking = true;
+                                }
+                                Console.Write(evt.Delta);
+                            }
+                            await ReportAsync(new ThinkingDeltaEvent(evt.Delta));
                         }
                         else if (evt.Type == LLMStreamEventType.ToolCallStart && evt.ToolCall != null)
                         {
-                            Console.Write("!");
+                            if (_observer is NullAgentRunObserver && isInsideThinking)
+                            {
+                                Console.Write("**\n");
+                                isInsideThinking = false;
+                            }
+                            if (_observer is NullAgentRunObserver) Console.Write("!");
                             toolCalls.Add(evt.ToolCall);
                         }
                         else if (evt.Type == LLMStreamEventType.Completed && evt.FinalResponse != null)
@@ -579,12 +365,29 @@ namespace Claude4Net.Runtime
                             }
                         }
                     }
-                    Console.WriteLine();
+                    if (_observer is NullAgentRunObserver && isInsideThinking)
+                    {
+                        Console.Write("**\n");
+                        isInsideThinking = false;
+                    }
+                    if (_observer is NullAgentRunObserver) Console.WriteLine();
 
                     if (turnTextBuilder.Length > 0)
                     {
                         lastTurnResponse = turnTextBuilder.ToString();
-                        await output.WriteAsync(lastTurnResponse);
+                        _lastTurnToolCallCount = toolCalls.Count;
+
+                        // If observer is NullAgentRunObserver, we are in legacy mode and need the full output write.
+                        // If a real observer is present, deltas were already reported during streaming,
+                        // so we skip direct write to avoid duplication in Lumen UI.
+                        if (_observer is NullAgentRunObserver)
+                        {
+                            await output.WriteAsync(lastTurnResponse);
+                        }
+
+                        await LogProgressAsync("TextDelta", message: lastTurnResponse);
+                        await AppendEventAsync(new AgentThoughtEvent { Thought = lastTurnResponse });
+                        await ReportAsync(new AssistantMessageCompletedEvent(lastTurnResponse));
                     }
                 }
                 catch (Exception ex)
@@ -593,28 +396,54 @@ namespace Claude4Net.Runtime
                     string errorMsg = $"Error ({provider.Name}): {ex.Message}";
                     AnsiConsole.Console.Write(new Markup($"\n[bold red]{Markup.Escape(errorMsg)}[/]\n"));
                     await output.WriteAsync(errorMsg);
+                    await LogProgressAsync("Error", message: errorMsg);
+                    await ReportAsync(new RunErrorEvent(errorMsg));
                     break;
                 }
 
                 isFirstTurn = false;
 
-                // 단계 2: 도구 호출(Tool Call)이 발생한 경우 실행 처리
                 if (toolCalls.Count > 0)
                 {
-                    foreach (var tc in toolCalls)
+                    // --- K030: Oscillation Detection ---
+                    if (_oscillationDetector.IsOscillating(recentEventsList.TakeLast(10)))
                     {
-                        AnsiConsole.MarkupLine($"[grey]🛠️  [bold yellow]Tool Call:[/] {Markup.Escape(tc.Name)}[/]");
+                        AnsiConsole.MarkupLine("[bold red]?? Oscillation Detected![/] Same tool calls repeating. Intervening...");
+                        provider.AddMessage(new { role = "user", content = "SYSTEM: Oscillation detected. You are repeating the same tool calls. Please rethink your strategy and try a different approach." });
+                        continue;
                     }
 
-                    // 도구 오케스트레이터를 통한 배치 실행 (보안 검사 및 병렬 처리 포함)
-                    var batchResults = await _orchestrator.ExecuteBatchAsync(toolCalls, new { }, approval, ct);
+                    foreach (var tc in toolCalls)
+                    {
+                        if (_observer is NullAgentRunObserver)
+                            AnsiConsole.MarkupLine($"[grey]?? [bold yellow]Tool Call:[/] {Markup.Escape(tc.Name)}[/]");
+                        await ReportAsync(new ToolCallQueuedEvent(tc.Id, tc.Name, tc.Input?.ToString() ?? ""));
+                        await LogProgressAsync("ToolCall", message: tc.Name, data: tc.Input);
+                        await AppendEventAsync(new ToolCalledEvent
+                        {
+                            ToolUseId = tc.Id,
+                            ToolName = tc.Name,
+                            Arguments = tc.Input?.ToString() ?? ""
+                        });
+                    }
+
+                    var batchResults = DryRunEngine.IsActive
+                        ? await DryRunEngine.ExecuteSimulatedBatchAsync(toolCalls, _orchestrator, approval, ct)
+                        : await _orchestrator.ExecuteBatchAsync(toolCalls, new { }, approval, ct);
 
                     var toolResults = new List<object>();
                     foreach (var result in batchResults)
                     {
                         string summary = result.Content?.ToString() ?? "Success";
+                        await ReportAsync(new ToolResultReceivedEvent(result.ToolUseId, result.Content, result.IsError));
+                        await LogProgressAsync("ToolResult", message: result.ToolUseId, data: new { result.IsError, result.Content });
+                        await AppendEventAsync(new ToolResultEvent
+                        {
+                            ToolUseId = result.ToolUseId,
+                            Result = summary,
+                            IsError = result.IsError
+                        });
 
-                        // 이미지 생성 결과 처리 (Discord 등 외부 출력 연동)
                         if (!result.IsError && result.Content != null)
                         {
                             try
@@ -638,15 +467,17 @@ namespace Claude4Net.Runtime
                         string escapedId = Markup.Escape(result.ToolUseId);
                         string escapedSummary = Markup.Escape(summary);
 
-                        if (result.IsError)
-                            AnsiConsole.MarkupLine($"  [red]✗ {escapedId}:[/] [grey]{escapedSummary}[/]");
-                        else
-                            AnsiConsole.MarkupLine($"  [green]✓ {escapedId}:[/] [grey]{escapedSummary}[/]");
+                        if (_observer is NullAgentRunObserver)
+                        {
+                            if (result.IsError)
+                                AnsiConsole.MarkupLine($"  [red]?? {escapedId}:[/] [grey]{escapedSummary}[/]");
+                            else
+                                AnsiConsole.MarkupLine($"  [green]?? {escapedId}:[/] [grey]{escapedSummary}[/]");
+                        }
 
-                        toolResults.Add(new { type = "tool_result", tool_use_id = result.ToolUseId, content = result.Content?.ToString() ?? "Success", is_error = result.IsError });
+                        toolResults.Add(new { type = "tool_result", tool_use_id = result.ToolUseId, content = result.Content ?? "Success", is_error = result.IsError });
                     }
 
-                    // 단계 3: [데이터 진화 전략] 실행 궤적 수집 및 텔레메트리 기록
                     if (batchResults.Count > 0)
                     {
                         var telemetryList = new List<string>();
@@ -656,7 +487,7 @@ namespace Claude4Net.Runtime
                             string toolName = toolCalls.FirstOrDefault(t => t.Id == result.ToolUseId)?.Name ?? "unknown_tool";
                             string errorText = result.IsError ? (result.Content?.ToString() ?? "Error") : "";
                             string category = result.IsError ? ErrorClassifier.Classify(toolName, errorText).ToString() : "Success";
-                            
+
                             var dict = new Dictionary<string, object>
                             {
                                 { "Timestamp", timestamp },
@@ -671,7 +502,6 @@ namespace Claude4Net.Runtime
                         }
 
                         var jsonArrayStr = "[" + string.Join(",", telemetryList) + "]";
-                        // 비동기 백그라운드로 궤적 데이터 저장 (성능 저하 방지)
                         _ = PandasUniverseManager.Instance.ExecuteAsync(u =>
                         {
                             string tmpFile = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json");
@@ -699,30 +529,53 @@ namespace Claude4Net.Runtime
                         });
                     }
 
-                    // 단계 4: 컨텍스트 압축 및 도구 결과 피드백
-                    // 결과가 너무 길 경우 요약하여 LLM에게 다시 전달 (토큰 절약 및 컨텍스트 유지)
-                    // Gemini requires a functionResponse for every functionCall. Collapsing tool
-                    // results into plain text breaks that protocol when a turn has many tool calls.
-                    var processedResults = provider.Name == "gemini"
+                    var processedResults = provider.Name == "gemini" || provider.Name == "gemini-cli"
                         ? toolResults
                         : ContextCompressor.SummarizeToolResults(toolResults);
                     provider.AddMessage(new { role = "user", content = processedResults });
                     continue;
                 }
 
-                // 더 이상의 도구 호출이 없으면 루프 종료
                 break;
+            }
+
+            if (!string.IsNullOrEmpty(lastTurnResponse))
+            {
+                await AppendEventAsync(new FinalResponseGeneratedEvent { Response = lastTurnResponse });
             }
 
             await output.CompleteAsync(lastTurnResponse);
 
             sw.Stop();
-            // 라우터 성능 메트릭 업데이트 (지수 이동 평균 반영)
             _router.UpdateMetric(provider.Name, sw.Elapsed.TotalMilliseconds, hasError);
 
-            // 단계 5: [RAG Ingestion] 성공적인 상호작용 기록 저장
+            try
+            {
+                int promptTokens = Math.Max(10, userPrompt.Length / 4);
+                int compTokens = Math.Max(10, (lastTurnResponse?.Length ?? 0) / 4);
+
+                _ = Claude4Net.Runtime.Telemetry.TeruTeruPandasTelemetryEngine.Shared.RecordTokenUsageAsync(
+                    sessionId: AppState.SessionId ?? "agent-session",
+                    projectName: "Claude4Net-Agent",
+                    provider: provider.Name,
+                    model: model,
+                    promptTokens: promptTokens,
+                    compTokens: compTokens,
+                    latencyMs: sw.Elapsed.TotalMilliseconds,
+                    ct: ct
+                );
+            }
+            catch { }
+
             if (!hasError && !string.IsNullOrEmpty(lastTurnResponse))
             {
+                if (_sessionStore != null)
+                {
+                    await _sessionStore.SaveResultAsync(provider.Name, lastTurnResponse);
+                    await _sessionStore.SaveConversationHistoryAsync(provider.GetHistory() ?? Array.Empty<object>());
+                    await SyncTaskBoardAsync();
+                }
+
                 var finalRes = lastTurnResponse;
                 var keywords = ExtractKeywords(userPrompt + " " + finalRes);
                 float[]? vector = null;
@@ -730,7 +583,7 @@ namespace Claude4Net.Runtime
                 {
                     try { vector = await _embedding.GetEmbeddingAsync(userPrompt + " " + finalRes); } catch { }
                 }
-                
+
                 _ = PandasUniverseManager.Instance.ExecuteAsync(u =>
                 {
                     string tmpFile = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json");
@@ -748,7 +601,7 @@ namespace Claude4Net.Runtime
                         ["AgentResponse"] = finalRes,
                         ["Embedding"] = (vector != null && vector.Length > 0) ? vector : null
                     };
-                    
+
                     File.WriteAllText(tmpFile, "[" + JsonSerializer.Serialize(memoryRecord) + "]");
                     try
                     {
@@ -768,19 +621,25 @@ namespace Claude4Net.Runtime
 
             if (turnCount >= MAX_TURNS)
             {
-                AnsiConsole.MarkupLine("\n[bold red]🛑 Circuit Breaker Hit![/]");
+                AnsiConsole.MarkupLine("\n[bold red]?? Circuit Breaker Hit![/]");
             }
+
+            if (DryRunEngine.IsActive)
+            {
+                DryRunEngine.RenderReport();
+            }
+
+            _lastResponseText = lastTurnResponse ?? string.Empty;
+
+            await ReportAsync(new RunCompletedEvent(AppState.SessionId ?? string.Empty, sw.Elapsed));
         }
 
         private static readonly Regex KeywordRegex = new(@"\b\w{4,}\b", RegexOptions.Compiled);
-        private static readonly HashSet<string> StopWords = new(StringComparer.OrdinalIgnoreCase) 
-        { 
-            "this", "that", "there", "their", "where", "which", "could", "should", "would", "about", "above", "after", "again" 
+        private static readonly HashSet<string> StopWords = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "this", "that", "there", "their", "where", "which", "could", "should", "would", "about", "above", "after", "again"
         };
 
-        /// <summary>
-        /// 텍스트에서 검색에 사용할 주요 키워드를 추출합니다.
-        /// </summary>
         private string ExtractKeywords(string text)
         {
             try
@@ -796,6 +655,239 @@ namespace Claude4Net.Runtime
                 return string.Join(",", words);
             }
             catch { return ""; }
+        }
+
+        private async Task<bool> HandleSystemCommand(InputContext context, CancellationToken ct)
+        {
+            string cmdText = context.Text.Trim();
+            if (!cmdText.StartsWith("/") && !cmdText.StartsWith("!"))
+                return false;
+
+            string normalizedCmd = cmdText.Substring(1);
+            var parts = normalizedCmd.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0) return false;
+
+            string cmdName = parts[0].ToLowerInvariant();
+            string args = parts.Length > 1 ? parts[1] : string.Empty;
+
+            switch (cmdName)
+            {
+                case "resume":
+                    string resumeResult = await AgentControlCommands.HandleResume(
+                        args,
+                        _serviceProvider,
+                        v => _currentVersion = v,
+                        p => _resumedProvider = p);
+                    await context.Output.WriteAsync(resumeResult);
+                    return true;
+
+                case "replay":
+                    string replayResult = await AgentControlCommands.HandleReplay(args, _serviceProvider);
+                    await context.Output.WriteAsync(replayResult);
+                    return true;
+
+                case "clear":
+                    string clearResult = await SystemCommands.HandleClear(args, _serviceProvider);
+                    await context.Output.WriteAsync(clearResult);
+                    return true;
+
+                case "exit":
+                case "quit":
+                    string exitResult = await SystemCommands.HandleExit(args, _serviceProvider);
+                    await context.Output.WriteAsync(exitResult);
+                    return true;
+
+                case "tools":
+                    string toolsResult = await SystemCommands.HandleTools(args, _serviceProvider);
+                    await context.Output.WriteAsync(toolsResult);
+                    return true;
+
+                case "reload":
+                    string reloadResult = await SystemCommands.HandleReload(args, _serviceProvider);
+                    await context.Output.WriteAsync(reloadResult);
+                    return true;
+
+                case "prune":
+                    string pruneResult = await SystemCommands.HandlePrune(args, _serviceProvider);
+                    await context.Output.WriteAsync(pruneResult);
+                    return true;
+
+                case "env":
+                    string envResult = await SystemCommands.HandleEnv(args, _serviceProvider);
+                    await context.Output.WriteAsync(envResult);
+                    return true;
+
+                case "whoami":
+                    string whoamiResult = await SystemCommands.HandleWhoAmI(args, _serviceProvider);
+                    await context.Output.WriteAsync(whoamiResult);
+                    return true;
+
+                case "status":
+                    string statusResult = await SystemCommands.HandleStatus(args, _serviceProvider);
+                    await context.Output.WriteAsync(statusResult);
+                    return true;
+
+                case "usage":
+                    string usageResult = await SystemCommands.HandleUsage(args, _serviceProvider);
+                    await context.Output.WriteAsync(usageResult);
+                    return true;
+
+                case "api":
+                    string apiResult = await SystemCommands.HandleApi(args, _serviceProvider);
+                    await context.Output.WriteAsync(apiResult);
+                    return true;
+
+                case "login":
+                    string loginResult = await ProviderCommands.HandleLogin(args, _serviceProvider);
+                    await context.Output.WriteAsync(loginResult);
+                    return true;
+
+                case "model":
+                    string modelResult = await ProviderCommands.HandleModel(args, _serviceProvider);
+                    await context.Output.WriteAsync(modelResult);
+                    return true;
+
+                case "reset":
+                    string resetResult = await ProviderCommands.HandleReset(args, _serviceProvider);
+                    await context.Output.WriteAsync(resetResult);
+                    return true;
+
+                case "ls":
+                    string lsResult = await FileCommands.HandleLs(args, _serviceProvider);
+                    await context.Output.WriteAsync(lsResult);
+                    return true;
+
+                case "pwd":
+                    string pwdResult = await FileCommands.HandlePwd(args, _serviceProvider);
+                    await context.Output.WriteAsync(pwdResult);
+                    return true;
+
+                case "setworkspace":
+                    string wsResult = await FileCommands.HandleSetWorkspace(args, _serviceProvider);
+                    await context.Output.WriteAsync(wsResult);
+                    return true;
+
+                case "cd":
+                    string cdResult = await FileCommands.HandleCd(args, _serviceProvider);
+                    await context.Output.WriteAsync(cdResult);
+                    return true;
+
+                case "goal":
+                    string goalResult = await AgentGoalCommands.HandleGoal(args, _serviceProvider);
+                    await context.Output.WriteAsync(goalResult);
+                    return true;
+
+                case "coordinate":
+                    string coordResult = await AgentGoalCommands.HandleCoordinate(args, _serviceProvider);
+                    await context.Output.WriteAsync(coordResult);
+                    return true;
+
+                case "routine":
+                    string routineResult = await AgentGoalCommands.HandleRoutine(args, _serviceProvider);
+                    await context.Output.WriteAsync(routineResult);
+                    return true;
+
+                case "handoff":
+                    string handoffResult = await AgentGoalCommands.HandleHandoff(args, _serviceProvider);
+                    await context.Output.WriteAsync(handoffResult);
+                    return true;
+
+                case "checkpoint":
+                    string checkpointResult = await AgentGoalCommands.HandleCheckpoint(args, _serviceProvider);
+                    await context.Output.WriteAsync(checkpointResult);
+                    return true;
+
+                case "spec":
+                    string specResult = await SpecVerifyCommands.HandleSpec(args, _serviceProvider);
+                    await context.Output.WriteAsync(specResult);
+                    return true;
+
+                case "verify":
+                    string verifyResult = await SpecVerifyCommands.HandleVerify(args, _serviceProvider);
+                    await context.Output.WriteAsync(verifyResult);
+                    return true;
+
+                case "skills":
+                    string skillsResult = await SpecVerifyCommands.HandleSkills(args, _serviceProvider);
+                    await context.Output.WriteAsync(skillsResult);
+                    return true;
+
+                case "skill-proposals":
+                    string spResult = await SpecVerifyCommands.HandleSkillProposals(args, _serviceProvider);
+                    await context.Output.WriteAsync(spResult);
+                    return true;
+
+                case "skill-propose":
+                    string sprResult = await SpecVerifyCommands.HandleSkillPropose(args, _serviceProvider);
+                    await context.Output.WriteAsync(sprResult);
+                    return true;
+
+                case "skill":
+                    string skillResult = await SpecVerifyCommands.HandleSkill(args, _serviceProvider);
+                    await context.Output.WriteAsync(skillResult);
+                    return true;
+
+                case "mcp":
+                    string mcpResult = await ParityCommands.HandleMcp(args, _serviceProvider);
+                    await context.Output.WriteAsync(mcpResult);
+                    return true;
+
+                case "compact":
+                    string compactResult = await ParityCommands.HandleCompact(args, _serviceProvider);
+                    await context.Output.WriteAsync(compactResult);
+                    return true;
+
+                case "diff":
+                    string diffResult = await ParityCommands.HandleDiff(args, _serviceProvider);
+                    await context.Output.WriteAsync(diffResult);
+                    return true;
+
+                case "review":
+                    string reviewResult = await ParityCommands.HandleReview(args, _serviceProvider);
+                    await context.Output.WriteAsync(reviewResult);
+                    return true;
+
+                case "init":
+                    string initResult = await ParityCommands.HandleInit(args, _serviceProvider);
+                    await context.Output.WriteAsync(initResult);
+                    return true;
+
+                case "sessions":
+                    string sessionsResult = await ParityCommands.HandleSessions(args, _serviceProvider);
+                    await context.Output.WriteAsync(sessionsResult);
+                    return true;
+
+                case "todo":
+                    string todoResult = await ParityCommands.HandleTodo(args, _serviceProvider);
+                    await context.Output.WriteAsync(todoResult);
+                    return true;
+
+                case "save":
+                    try
+                    {
+                        if (string.IsNullOrEmpty(AppState.CurrentCwd))
+                        {
+                            await context.Output.WriteAsync("Error: Workspace is not set.");
+                            return true;
+                        }
+                        var registry = _serviceProvider.GetRequiredService<ProviderRegistry>();
+                        var provider = registry.CreateProvider(AppState.ActiveProvider, _serviceProvider);
+                        var history = provider.GetHistory();
+                        string dateStr = DateTime.Now.ToString("yyyyMMdd");
+                        string fileName = $"context_{dateStr}.json";
+                        string fullPath = Path.Combine(AppState.CurrentCwd, fileName);
+                        string json = JsonSerializer.Serialize(history, new JsonSerializerOptions { WriteIndented = true });
+                        await File.WriteAllTextAsync(fullPath, json);
+                        await context.Output.WriteAsync($"Conversation context saved to {fileName}");
+                    }
+                    catch (Exception ex)
+                    {
+                        await context.Output.WriteAsync($"Error saving context: {ex.Message}");
+                    }
+                    return true;
+            }
+
+            return false;
         }
     }
 }

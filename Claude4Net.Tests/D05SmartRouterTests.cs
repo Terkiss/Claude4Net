@@ -6,8 +6,28 @@ using Claude4Net.SDK;
 
 namespace Claude4Net.Tests
 {
-    public class D05SmartRouterTests
+    [Collection("AppState")]
+    public class D05SmartRouterTests : IDisposable
     {
+        private readonly string _originalProvider;
+        private readonly string _originalModel;
+        private readonly bool _originalExplicit;
+
+        public D05SmartRouterTests()
+        {
+            _originalProvider = AppState.ActiveProvider;
+            _originalModel = AppState.ActiveModel;
+            _originalExplicit = AppState.IsProviderExplicitlySet;
+            AppState.IsProviderExplicitlySet = false;
+        }
+
+        public void Dispose()
+        {
+            AppState.ActiveProvider = _originalProvider;
+            AppState.ActiveModel = _originalModel;
+            AppState.IsProviderExplicitlySet = _originalExplicit;
+        }
+
         [Fact]
         public void SmartRouter_ShouldUpdateLatencyEMA()
         {
@@ -57,9 +77,9 @@ namespace Claude4Net.Tests
             var decision2 = router.Route("Hi", RoutingIntent.SmallModel);
             Assert.Equal("gemini", decision2.SelectedProvider);
             
-            // LocalOnly should choose a local provider (ollama or gemini-cli)
+            // LocalOnly should choose a local provider
             var decision3 = router.Route("Sensitive data processing", RoutingIntent.LocalOnly);
-            Assert.True(decision3.SelectedProvider == "ollama" || decision3.SelectedProvider == "gemini-cli");
+            Assert.True(router.Registry.IsLocal(decision3.SelectedProvider));
         }
 
         [Fact]

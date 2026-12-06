@@ -1,0 +1,222 @@
+@page "/sessions"
+@rendermode InteractiveServer
+@using Microsoft.AspNetCore.SignalR.Client
+@using Claude4Net.Dashboard.Client.Models
+@using Claude4Net.SDK.Telemetry
+@inject NavigationManager NavigationManager
+@implements IAsyncDisposable
+
+<PageTitle>Sessions Observatory</PageTitle>
+
+<div class="container-fluid p-0">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h4 class="fw-bold text-light mb-0 font-monospace" style="letter-spacing: -0.5px;"><i class="bi bi-diagram-3-fill text-cyan me-2" style="color: var(--neon-cyan);"></i> Multi-Agent Session Observatory & Gantt</h4>
+            <small class="text-muted font-monospace">Real-time Autonomous Agent Lanes, Trajectory Sourcing & Ralph Loop Visualizer</small>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-secondary font-monospace" @onclick="LoadSessions" disabled="@isLoading">
+            @if (isLoading)
+            {
+                <span class="spinner-border spinner-border-sm me-1" role="status"></span>
+                <span>불러오는 중...</span>
+            }
+            else
+            {
+                <i class="bi bi-arrow-clockwise me-1"></i><span>새로고침</span>
+            }
+        </button>
+    </div>
+
+    <!-- Top: Real-time Multi-Agent Gantt Timeline Component -->
+    <div class="mb-4">
+        <AgentGanttChart Timeline="_timeline" OnAgentSelected="HandleAgentSelected" />
+    </div>
+
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="alert alert-danger font-monospace small" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i> @errorMessage
+        </div>
+    }
+
+    @if (isLoading && sessions.Count == 0)
+    {
+        <div class="cyber-card p-5 text-center">
+            <div class="spinner-border text-info mb-3" role="status"></div>
+            <div class="text-muted small font-monospace">세션 저장소 및 Antigravity EventStore에서 세션 목록을 검색하는 중...</div>
+        </div>
+    }
+    else if (sessions.Count == 0)
+    {
+        <div class="cyber-card p-4 text-center">
+            <i class="bi bi-folder2-open text-secondary mb-2" style="font-size: 2rem;"></i>
+            <h6 class="text-light fw-bold">대기 중인 백그라운드 세션이 없습니다</h6>
+            <p class="text-muted small mb-0 font-monospace">상단의 간트 차트에서 현재 실행 중인 5개 에이전트의 실시간 분업 레인을 모니터링할 수 있습니다.</p>
+        </div>
+    }
+    else
+    {
+        <div class="cyber-card p-3">
+            <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-secondary border-opacity-25">
+                <span class="fw-bold text-light small font-monospace"><i class="bi bi-list-columns me-1"></i> Recorded Agent Sessions (@sessions.Count)</span>
+                <span class="badge badge-neon-emerald font-monospace">Online EventStore</span>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-dark table-hover align-middle mb-0" style="background: transparent;">
+                    <thead>
+                        <tr class="text-muted small border-secondary border-opacity-25 font-monospace">
+                            <th>SESSION ID</th>
+                            <th>START TIME (KST)</th>
+                            <th>PROVIDER</th>
+                            <th>MODEL</th>
+                            <th>TIER / MODE</th>
+                            <th>STATUS</th>
+                            <th class="text-end">ACTIONS</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var session in sessions)
+                        {
+                            <tr class="border-secondary border-opacity-10">
+                                <td>
+                                    <code class="text-info fw-bold font-monospace">@session.SessionId</code>
+                                </td>
+                                <td class="text-light small font-monospace">
+                                    @session.StartTime.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")
+                                </td>
+                                <td>
+                                    <span class="badge bg-dark border border-secondary border-opacity-50 text-light font-monospace">@session.Provider</span>
+                                </td>
+                                <td>
+                                    <span class="badge badge-neon-cyan font-monospace" style="font-size: 0.72rem;">@session.Model</span>
+                                </td>
+                                <td>
+                                    <span class="badge bg-secondary bg-opacity-25 text-light font-monospace">@session.PermissionMode</span>
+                                </td>
+                                <td>
+                                    @if (session.Status.Equals("Active", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        <span class="badge badge-neon-emerald font-monospace"><span class="pulse-dot me-1"></span> Active</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-dark border border-secondary border-opacity-50 text-secondary font-monospace">@session.Status</span>
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    <a class="btn btn-sm btn-outline-info font-monospace py-0 px-2" href="replay?sessionId=@session.SessionId" style="font-size: 0.75rem;">
+                                        <i class="bi bi-play-circle me-1"></i> Replay
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private HubConnection? hubConnection;
+    private List<AgentSessionRecordDto> sessions = new();
+    private MultiAgentGanttTimelineDto? _timeline;
+    private bool isLoading = true;
+    private string errorMessage = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await EnsureConnectedAsync();
+        await LoadSessions();
+        await LoadTimeline();
+    }
+
+    private async Task EnsureConnectedAsync()
+    {
+        if (hubConnection == null)
+        {
+            hubConnection = new HubConnectionBuilder()
+                .WithUrl(NavigationManager.ToAbsoluteUri("/controlPlaneHub"))
+                .WithAutomaticReconnect()
+                .Build();
+
+            hubConnection.On<AgentSessionRecordDto>("ReceiveNewSession", (newSession) =>
+            {
+                var existing = sessions.FirstOrDefault(s => s.SessionId == newSession.SessionId);
+                if (existing != null)
+                {
+                    sessions.Remove(existing);
+                }
+                sessions.Insert(0, newSession);
+                InvokeAsync(StateHasChanged);
+            });
+        }
+
+        if (hubConnection.State == HubConnectionState.Disconnected)
+        {
+            try
+            {
+                await hubConnection.StartAsync();
+            }
+            catch (Exception ex)
+            {
+                errorMessage = $"Connection error: {ex.Message}";
+            }
+        }
+    }
+
+    private async Task LoadSessions()
+    {
+        await EnsureConnectedAsync();
+        if (hubConnection is null || hubConnection.State != HubConnectionState.Connected)
+        {
+            isLoading = false;
+            return;
+        }
+
+        isLoading = true;
+        errorMessage = string.Empty;
+
+        try
+        {
+            var result = await hubConnection.InvokeAsync<List<AgentSessionRecordDto>>("GetSessions");
+            sessions = result ?? new List<AgentSessionRecordDto>();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Failed to fetch sessions: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task LoadTimeline()
+    {
+        if (hubConnection is null || hubConnection.State != HubConnectionState.Connected) return;
+        try
+        {
+            _timeline = await hubConnection.InvokeAsync<MultiAgentGanttTimelineDto>("GetAgentGanttTimeline", (string?)null);
+            await InvokeAsync(StateHasChanged);
+        }
+        catch
+        {
+        }
+    }
+
+    private void HandleAgentSelected(string agentRole)
+    {
+        Console.WriteLine($"Selected agent: {agentRole}");
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (hubConnection is not null)
+        {
+            await hubConnection.DisposeAsync();
+        }
+    }
+}

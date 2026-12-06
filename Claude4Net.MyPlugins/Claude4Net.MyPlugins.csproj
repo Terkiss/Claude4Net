@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
     <ProjectReference Include="..\Claude4Net.SDK\Claude4Net.SDK.csproj" />
@@ -8,6 +8,9 @@
 
   <ItemGroup>
     <PackageReference Include="Discord.Net" Version="3.19.1" />
+    <PackageReference Include="FlaUI.Core" Version="5.0.0" NoWarn="NU1701" />
+    <PackageReference Include="FlaUI.UIA3" Version="5.0.0" NoWarn="NU1701" />
+    <PackageReference Include="System.Drawing.Common" Version="10.0.11" />
   </ItemGroup>
 
   <PropertyGroup>
@@ -16,4 +19,14 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <Target Name="CleanTempDbAndResidues" AfterTargets="Clean">
+    <Message Text="[Clean] Removing temporary database files and build runtime residues..." Importance="high" />
+    <ItemGroup>
+      <TempDbFiles Include="db\**\*.db;db\**\*.sqlite" />
+      <OutTempDbFiles Include="$(OutDir)db\**\*.db;$(OutDir)db\**\*.sqlite" />
+      <OutTempDbFiles Include="$(TargetDir)db\**\*.db;$(TargetDir)db\**\*.sqlite" />
+    </ItemGroup>
+    <Delete Files="@(TempDbFiles);@(OutTempDbFiles)" />
+    <RemoveDir Directories="db;$(OutDir)db;$(TargetDir)db" />
+  </Target>
 </Project>

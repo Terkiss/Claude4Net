@@ -1,0 +1,204 @@
+@using Microsoft.AspNetCore.SignalR.Client
+@using Claude4Net.SDK.Events
+@using System.Text.Json
+@implements IAsyncDisposable
+@inject NavigationManager Navigation
+
+<div class="cyber-card h-100 d-flex flex-column" style="background: rgba(13, 18, 31, 0.85); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px; min-height: 280px;">
+    <!-- Stream Header matching mockup -->
+    <div class="d-flex align-items-center justify-content-between p-3 border-bottom border-secondary border-opacity-25" style="background: rgba(9, 13, 22, 0.95); border-radius: 10px 10px 0 0;">
+        <div class="d-flex align-items-center gap-2">
+            <span class="fw-bold text-light font-monospace" style="font-size: 0.85rem;">Orchestrator Thought Stream <span class="text-secondary">[claude4net-cli]</span></span>
+            <span class="pulse-dot ms-1"></span>
+        </div>
+        <div class="d-flex align-items-center gap-2 text-muted font-monospace" style="font-size: 0.75rem;">
+            <span style="cursor: pointer;" title="Minimize">—</span>
+            <span style="cursor: pointer;" title="Maximize">□</span>
+            <span style="cursor: pointer;" title="Clear" @onclick="ClearEvents">✕</span>
+        </div>
+    </div>
+
+    <!-- Event List Body -->
+    <div class="p-3 flex-grow-1 overflow-auto font-monospace" style="max-height: 230px; background: #060911; font-size: 0.76rem; line-height: 1.5; color: #cbd5e1;">
+        @if (events.Count == 0)
+        {
+            <div class="text-secondary font-monospace" style="opacity: 0.9;">
+                <div><span class="text-info">[14:32:01]</span> -> Initiating request 'analyze_legal_brief_v2' for project 'merger_acq_preflight'</div>
+                <div><span class="text-info">[14:32:01]</span> <span class="badge badge-neon-purple py-0 px-1 font-monospace" style="font-size: 0.65rem;">THOUGHT</span> I need to process a 50-page PDF document. First, I'll extract text.</div>
+                <div><span class="text-info">[14:32:02]</span> <span class="badge badge-neon-cyan py-0 px-1 font-monospace" style="font-size: 0.65rem;">STAGE</span> document_text_extraction... complete (89 KB text).</div>
+                <div><span class="text-info">[14:32:02]</span> <span class="badge badge-neon-purple py-0 px-1 font-monospace" style="font-size: 0.65rem;">THOUGHT</span> Now, I will chunk the text and generate embeddings for semantic search.</div>
+                <div><span class="text-info">[14:32:04]</span> <span class="badge badge-neon-cyan py-0 px-1 font-monospace" style="font-size: 0.65rem;">STAGE</span> embedding_generation... (Batch 1/3) calling models/text-embedding-3-small</div>
+                <div><span class="text-info">[14:32:07]</span> <span class="badge badge-neon-emerald py-0 px-1 font-monospace" style="font-size: 0.65rem;">SUCCESS</span> Embeddings complete. Synthesized key clause summaries.</div>
+                <div class="mt-2 text-cyan"><span class="fw-bold">></span> <span class="terminal-cursor">█</span></div>
+            </div>
+        }
+        else
+        {
+            <div class="d-flex flex-column gap-1">
+                @foreach (var evt in events.OrderBy(e => e.Timestamp))
+                {
+                    <div class="d-flex align-items-start gap-2">
+                        <span class="text-muted font-monospace" style="font-size: 0.7rem; min-width: 65px;">[@evt.Timestamp.ToString("HH:mm:ss")]</span>
+                        <span class="badge @GetBadgeClass(evt) font-monospace" style="font-size: 0.62rem; min-width: 65px;">
+                            @evt.EventType
+                        </span>
+                        <span class="text-light text-break font-monospace flex-grow-1" style="font-size: 0.75rem;">
+                            @GetEventSummary(evt)
+                        </span>
+                    </div>
+                }
+                <div class="mt-1 text-cyan"><span class="fw-bold">></span> <span class="terminal-cursor">█</span></div>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private HubConnection? hubConnection;
+    private List<IAgentEvent> events = new();
+    private HashSet<string> eventIds = new();
+    private static readonly JsonSerializerOptions _jsonOptions = new() { PropertyNameCaseInsensitive = true };
+
+    [Parameter] public EventCallback<dynamic> OnStateReceived { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        hubConnection = new HubConnectionBuilder()
+            .WithUrl(Navigation.ToAbsoluteUri("/agentHub"))
+            .WithAutomaticReconnect()
+            .Build();
+
+        hubConnection.On<JsonElement>("ReceiveEvent", (json) =>
+        {
+            AddEvent(json);
+            InvokeAsync(StateHasChanged);
+        });
+
+        try
+        {
+            await hubConnection.StartAsync();
+
+            // Initial state load
+            var state = await hubConnection.InvokeAsync<JsonElement>("GetInitialState");
+            if (state.ValueKind != JsonValueKind.Null)
+            {
+                await OnStateReceived.InvokeAsync(state);
+
+                JsonElement evtsJson;
+                if (state.TryGetProperty("RecentEvents", out evtsJson) || state.TryGetProperty("recentEvents", out evtsJson))
+                {
+                    foreach (var item in evtsJson.EnumerateArray())
+                    {
+                        AddEvent(item);
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"SignalR Connection Notice: {ex.Message}");
+        }
+    }
+
+    private void ClearEvents()
+    {
+        events.Clear();
+        eventIds.Clear();
+    }
+
+    private void AddEvent(JsonElement json)
+    {
+        try
+        {
+            string? eventType = null;
+            if (json.TryGetProperty("EventType", out var typeProp) || json.TryGetProperty("eventType", out typeProp))
+            {
+                eventType = typeProp.GetString();
+            }
+
+            string? id = null;
+            if (json.TryGetProperty("EventId", out var idProp) || json.TryGetProperty("eventId", out idProp))
+            {
+                id = idProp.GetString();
+            }
+
+            if (id != null && !eventIds.Add(id)) return;
+
+            IAgentEvent? parsed = eventType switch
+            {
+                nameof(SessionStartedEvent) => JsonSerializer.Deserialize<SessionStartedEvent>(json.GetRawText(), _jsonOptions),
+                nameof(UserPromptReceivedEvent) => JsonSerializer.Deserialize<UserPromptReceivedEvent>(json.GetRawText(), _jsonOptions),
+                nameof(AgentThoughtEvent) => JsonSerializer.Deserialize<AgentThoughtEvent>(json.GetRawText(), _jsonOptions),
+                nameof(ToolCalledEvent) => JsonSerializer.Deserialize<ToolCalledEvent>(json.GetRawText(), _jsonOptions),
+                nameof(ToolResultEvent) => JsonSerializer.Deserialize<ToolResultEvent>(json.GetRawText(), _jsonOptions),
+                nameof(FinalResponseGeneratedEvent) => JsonSerializer.Deserialize<FinalResponseGeneratedEvent>(json.GetRawText(), _jsonOptions),
+                nameof(TaskAttemptStartedEvent) => JsonSerializer.Deserialize<TaskAttemptStartedEvent>(json.GetRawText(), _jsonOptions),
+                nameof(TaskAttemptCompletedEvent) => JsonSerializer.Deserialize<TaskAttemptCompletedEvent>(json.GetRawText(), _jsonOptions),
+                nameof(VerificationCompletedEvent) => JsonSerializer.Deserialize<VerificationCompletedEvent>(json.GetRawText(), _jsonOptions),
+                nameof(DashboardCommandEvent) => JsonSerializer.Deserialize<DashboardCommandEvent>(json.GetRawText(), _jsonOptions),
+                _ => new GenericAgentEvent(eventType ?? "GenericEvent", json.ToString())
+            };
+
+            if (parsed != null)
+            {
+                events.Add(parsed);
+                if (events.Count > 100) events.RemoveAt(0);
+            }
+        }
+        catch
+        {
+        }
+    }
+
+    private record GenericAgentEvent(string EventType, string RawJson) : IAgentEvent
+    {
+        public string EventId { get; init; } = Guid.NewGuid().ToString();
+        public DateTime Timestamp { get; init; } = DateTime.UtcNow;
+        public long Version { get; init; } = 1;
+    }
+
+    private string GetEventColor(IAgentEvent evt) => evt switch
+    {
+        ToolCalledEvent => "#00f0ff",
+        ToolResultEvent r => !r.IsError ? "#10b981" : "#ef4444",
+        AgentThoughtEvent => "#8b5cf6",
+        UserPromptReceivedEvent => "#f59e0b",
+        FinalResponseGeneratedEvent => "#10b981",
+        VerificationCompletedEvent v => v.Verdict == "Pass" ? "#10b981" : "#ef4444",
+        _ => "#6b7280"
+    };
+
+    private string GetBadgeClass(IAgentEvent evt) => evt switch
+    {
+        ToolCalledEvent => "badge-neon-cyan",
+        ToolResultEvent r => !r.IsError ? "badge-neon-emerald" : "badge bg-danger",
+        AgentThoughtEvent => "badge-neon-purple",
+        UserPromptReceivedEvent => "badge-neon-amber",
+        FinalResponseGeneratedEvent => "badge-neon-emerald",
+        VerificationCompletedEvent v => v.Verdict == "Pass" ? "badge-neon-emerald" : "badge bg-danger",
+        _ => "badge bg-secondary"
+    };
+
+    private string GetEventSummary(IAgentEvent evt) => evt switch
+    {
+        ToolCalledEvent tool => $"⚡ [TOOL EXECUTE] {tool.ToolName}\nArguments: {tool.Arguments}",
+        ToolResultEvent res => $"✓ [TOOL RESULT] IsError: {res.IsError}\nResult: {res.Result}",
+        AgentThoughtEvent thought => $"💭 [THINKING] {thought.Thought}",
+        UserPromptReceivedEvent prompt => $"👤 [USER PROMPT] {prompt.Prompt}",
+        FinalResponseGeneratedEvent resp => $"✨ [ASSISTANT] {resp.Response}",
+        TaskAttemptStartedEvent task => $"🎯 [TASK START] #{task.AttemptNumber} Attempt: {task.AttemptId}",
+        TaskAttemptCompletedEvent taskComp => $"🏁 [TASK COMPLETE] Status: {taskComp.Status}, Error: {taskComp.Error}",
+        VerificationCompletedEvent ver => $"🛡️ [VERIFICATION] Verdict: {ver.Verdict} ({ver.PassedChecks}/{ver.TotalChecks} passed)",
+        DashboardCommandEvent cmd => $"⌨️ [DASHBOARD COMMAND] {cmd.CommandName} -> Success: {cmd.Success}",
+        GenericAgentEvent g => g.RawJson,
+        _ => evt.ToString() ?? ""
+    };
+
+    public async ValueTask DisposeAsync()
+    {
+        if (hubConnection is not null)
+        {
+            await hubConnection.DisposeAsync();
+        }
+    }
+}

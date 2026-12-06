@@ -85,7 +85,13 @@ namespace Claude4Net.SDK
         /// <summary> 제공자가 명시적으로 설정되었는지 여부 </summary>
         public static bool IsProviderExplicitlySet { get; set; } = false;
         /// <summary> 현재 사용 중인 모델 이름 </summary>
-        public static string ActiveModel { get; set; } = "gemini-3.1-flash-lite-preview";
+        public static string ActiveModel { get; set; } = "gemini-4-carbon-high";
+        /// <summary> 명시적 추론 강도 오버라이드 (low|medium|high|xhigh|max, null이면 모델 기본값 사용) </summary>
+        public static string? ActiveEffort { get; set; } = null;
+
+        /// <summary> 현재 활성화된 자율 실행 목표 (!goal) </summary>
+        public static GoalState? ActiveGoal { get; set; } = null;
+
         /// <summary> 현재 진행 중인 작업 목록 </summary>
         public static ConcurrentDictionary<string, TaskStateBase> Tasks { get; } = new();
 

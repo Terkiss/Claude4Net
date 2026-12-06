@@ -14,8 +14,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Claude4Net.Api
 {
     /// <summary>
-    /// Google Gemini API를 활용하여 대화형 AI 및 도구 호출 기능을 제공하는 프로바이더입니다.
-    /// Anthropic 형식의 메시지를 Gemini 규격으로 변환하여 상호 호환성을 유지합니다.
+    /// LLM provider that communicates with the Google Gemini API for generative AI and tool use capabilities.
+    /// Converts Anthropic-format messages to Gemini specification for cross-provider compatibility.
     /// </summary>
     public class GeminiProvider : ILLMProvider
     {
@@ -26,25 +26,49 @@ namespace Claude4Net.Api
         private readonly Dictionary<string, string> _toolCallIdToNameMap = new();
 
         /// <summary>
-        /// GeminiProvider의 새 인스턴스를 초기화합니다.
+        /// Initializes a new instance of the <see cref="GeminiProvider"/> class.
         /// </summary>
-        /// <param name="httpClient">HTTP 요청을 위한 클라이언트</param>
-        /// <param name="toolRegistry">도구 등록 정보를 관리하는 레지스트리</param>
-        public GeminiProvider(HttpClient httpClient, IToolRegistry toolRegistry) 
-        { 
+        /// <param name="httpClient">The HTTP client for API requests.</param>
+        /// <param name="toolRegistry">The registry managing available tool definitions.</param>
+        public GeminiProvider(HttpClient httpClient, IToolRegistry toolRegistry)
+        {
             _httpClient = httpClient;
-            _toolRegistry = toolRegistry; 
+            _toolRegistry = toolRegistry;
         }
 
         /// <summary>
-        /// 프로바이더의 고유 이름입니다.
+        /// Gets the unique provider name identifier.
         /// </summary>
         public string Name => "gemini";
 
         /// <summary>
-        /// 대화 히스토리에 메시지를 추가하며, Anthropic 형식을 Gemini 형식으로 변환합니다.
+        /// Gets the token counter for this provider.
         /// </summary>
-        /// <param name="message">추가할 메시지 객체 (Anthropic 규격 선호)</param>
+        public ITokenCounter TokenCounter { get; } = new DefaultTokenCounter();
+
+        /// <summary>
+        /// Gets the maximum context window size dynamically resolved from the active model.
+        /// Gemini 4 Carbon &amp; Gemini Pro (1.5 / 2.0 / 2.5 / 3.x): 2,000,000 (2M) tokens
+        /// Gemini 4 Neon / Hydrogen &amp; Gemini Flash: 1,000,000 (1M) tokens
+        /// Gemini 1.0 Pro: 32,768 tokens
+        /// </summary>
+        public int ContextLimit => ResolveGeminiContextLimit(AppState.ActiveModel);
+
+        public static int ResolveGeminiContextLimit(string? model)
+        {
+            if (string.IsNullOrWhiteSpace(model)) return 1_000_000;
+            string lower = model.Trim().ToLowerInvariant();
+            if (lower.Contains("1.0") || lower == "gemini-pro") return 32_768;
+            if (lower.Contains("carbon") || lower.Contains("pro")) return 2_000_000;
+            if (lower.Contains("neon") || lower.Contains("hydrogen") || lower.Contains("flash")) return 1_000_000;
+            return 1_000_000;
+        }
+
+        /// <summary>
+        /// Appends a message to the conversation history, converting from Anthropic format to Gemini format.
+        /// Handles tool_result messages by wrapping them as functionResponse parts for Gemini compatibility.
+        /// </summary>
+        /// <param name="message">The message object to add (supports Anthropic-format messages).</param>
         public void AddMessage(object message)
         {
             if (message == null) return;
@@ -55,7 +79,7 @@ namespace Claude4Net.Api
                 using var doc = JsonDocument.Parse(json);
                 var root = doc.RootElement;
 
-                // Anthropic 메시지를 Gemini 형식으로 변환 시도
+                // Attempt to convert Anthropic message format to Gemini format
                 if (root.TryGetProperty("role", out var roleProp))
                 {
                     string role = roleProp.GetString() ?? "user";
@@ -63,6 +87,7 @@ namespace Claude4Net.Api
                     if (root.TryGetProperty("content", out var contentProp))
                     {
                         var parts = new List<object>();
+                        bool hasFunctionResponse = false;
 
                         if (contentProp.ValueKind == JsonValueKind.Array)
                         {
@@ -70,16 +95,47 @@ namespace Claude4Net.Api
                             {
                                 if (item.TryGetProperty("type", out var typeProp) && typeProp.GetString() == "tool_result")
                                 {
-                                    // 도구 실행 결과 변환
+                                    hasFunctionResponse = true;
+                                    // Convert tool execution result to Gemini functionResponse format
                                     string toolUseId = item.GetProperty("tool_use_id").GetString() ?? "unknown";
                                     string functionName = _toolCallIdToNameMap.TryGetValue(toolUseId, out var name) ? name : toolUseId;
+
+                                    var contentElement = item.GetProperty("content");
+                                    object responseObj;
+
+                                    if (contentElement.ValueKind == JsonValueKind.String)
+                                    {
+                                        responseObj = new { content = contentElement.GetString() ?? "" };
+                                    }
+                                    else if (contentElement.ValueKind == JsonValueKind.Null)
+                                    {
+                                        responseObj = new { content = "null" };
+                                    }
+                                    else
+                                    {
+                                        try
+                                        {
+                                            if (contentElement.ValueKind == JsonValueKind.Object)
+                                            {
+                                                responseObj = JsonSerializer.Deserialize<object>(contentElement.GetRawText()) ?? new { };
+                                            }
+                                            else
+                                            {
+                                                responseObj = new { content = contentElement.GetRawText() };
+                                            }
+                                        }
+                                        catch
+                                        {
+                                            responseObj = new { content = contentElement.ToString() };
+                                        }
+                                    }
 
                                     parts.Add(new
                                     {
                                         functionResponse = new
                                         {
                                             name = functionName,
-                                            response = new { content = item.GetProperty("content").GetString() ?? "" }
+                                            response = responseObj
                                         }
                                     });
                                 }
@@ -98,48 +154,51 @@ namespace Claude4Net.Api
                             parts.Add(new { text = contentProp.GetString() ?? "" });
                         }
 
-                        string geminiRole = (parts.Any(p => json.Contains("functionResponse"))) ? "function" : role;
+                        string geminiRole = hasFunctionResponse ? "function" : role;
                         _conversationHistory.Add(new { role = geminiRole, parts = parts });
-                        ApplySlidingWindow();
                         return;
                     }
                 }
             }
             catch
             {
-                // 변환 실패 시 원본 메시지 추가
+                try
+                {
+                    var fallbackJson = JsonSerializer.Serialize(message);
+                    _conversationHistory.Add(new { role = "user", parts = new[] { new { text = fallbackJson } } });
+                    return;
+                }
+                catch { }
             }
 
-            _conversationHistory.Add(message);
-            ApplySlidingWindow();
+            _conversationHistory.Add(new { role = "user", parts = new[] { new { text = message?.ToString() ?? "null" } } });
         }
 
         /// <summary>
-        /// 슬라이딩 윈도우 방식으로 최근 대화 맥락만 유지합니다.
+        /// Returns the current conversation history as a read-only list.
         /// </summary>
-        private void ApplySlidingWindow()
-        {
-            const int MAX_HISTORY = 16; // 약 8회의 턴 유지
-            if (_conversationHistory.Count > MAX_HISTORY)
-            {
-                int toRemove = _conversationHistory.Count - MAX_HISTORY;
-                _conversationHistory.RemoveRange(0, toRemove);
-            }
-        }
-
-        /// <summary>
-        /// 현재 대화 히스토리를 반환합니다.
-        /// </summary>
-        /// <returns>메시지 객체 리스트</returns>
+        /// <returns>A read-only list of message objects.</returns>
         public IReadOnlyList<object> GetHistory() => _conversationHistory.AsReadOnly();
 
         /// <summary>
-        /// Gemini API를 호출하여 결과를 스트리밍합니다. 시스템 프롬프트 및 도구 정의가 포함됩니다.
+        /// Replaces the entire conversation history with a new set of messages.
         /// </summary>
-        /// <param name="prompt">사용자 입력 쿼리</param>
-        /// <param name="model">모델명 (예: gemini-1.5-pro)</param>
-        /// <param name="ct">작업 취소 토큰</param>
-        /// <returns>스트리밍 이벤트 열거자</returns>
+        /// <param name="history">The new message collection to use as history.</param>
+        public void SetHistory(IEnumerable<object> history)
+        {
+            _conversationHistory.Clear();
+            if (history != null) _conversationHistory.AddRange(history);
+        }
+
+        /// <summary>
+        /// Sends a query to the Gemini API and streams the response asynchronously.
+        /// Includes system prompt construction and tool (function) declaration support.
+        /// Handles thinking model configuration and safety filter responses.
+        /// </summary>
+        /// <param name="prompt">The user input query to send.</param>
+        /// <param name="model">Optional model name (e.g., gemini-1.5-pro).</param>
+        /// <param name="ct">Cancellation token to abort the streaming operation.</param>
+        /// <returns>An asynchronous stream of LLM stream events.</returns>
         public async IAsyncEnumerable<LLMStreamEvent> StreamQueryAsync(string prompt, string? model = null, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
         {
             string actualModel = model ?? AppState.ActiveModel;
@@ -151,7 +210,7 @@ namespace Claude4Net.Api
                 _conversationHistory.Add(new { role = "user", parts = new[] { new { text = prompt } } });
             }
 
-            // 도구 선언 (Function Declarations) 구성
+            // Build function declarations from the tool registry for Gemini's tool format
             var tools = _toolRegistry.GetTools();
             var geminiTools = new List<object>();
             if (tools != null && tools.Any())
@@ -165,17 +224,41 @@ namespace Claude4Net.Api
                 geminiTools.Add(new { function_declarations = declarations });
             }
 
-            string modelId = actualModel.Contains("/") ? actualModel.Split('/').Last() : actualModel;
+            string modelId = (actualModel.Contains("/") ? actualModel.Split('/').Last() : actualModel).Trim();
             var url = $"{BASE_URL}/{modelId}:streamGenerateContent?alt=sse&key={apiKey}";
 
-            // 생성 설정 (Thinking Config 지원 포함)
+            // Configure generation settings including Gemini 4 / Gemini 3 thinking model support and EffortScope scaling
+            string trimmedModel = actualModel.Trim();
+            string? explicitEffort = EffortScope.ResolveExplicitEffort();
+            bool enableThinking = !string.IsNullOrEmpty(explicitEffort) ||
+                                  trimmedModel.Contains("gemini-4", StringComparison.OrdinalIgnoreCase) ||
+                                  trimmedModel.StartsWith("gemini-3", StringComparison.OrdinalIgnoreCase) ||
+                                  modelId.StartsWith("gemini-3", StringComparison.OrdinalIgnoreCase) ||
+                                  trimmedModel.Contains("think", StringComparison.OrdinalIgnoreCase);
+
             object? generationCfg;
-            if (actualModel.Contains("think", StringComparison.OrdinalIgnoreCase) || actualModel.StartsWith("gemini-3", StringComparison.OrdinalIgnoreCase))
+            if (enableThinking)
             {
-                generationCfg = new { 
-                    maxOutputTokens = 8192, 
+                string effectiveEffort = EffortScope.ResolveEffectiveEffort(trimmedModel, "high");
+                string thinkingLevel = effectiveEffort switch
+                {
+                    "low" => "LOW",
+                    "medium" => "MEDIUM",
+                    _ => "HIGH"
+                };
+                int maxOutputTokens = effectiveEffort switch
+                {
+                    "low" => 8192,
+                    "medium" => 16384,
+                    "high" => 32768,
+                    "xhigh" or "max" => 65536,
+                    _ => 32768
+                };
+                generationCfg = new
+                {
+                    maxOutputTokens,
                     temperature = 0.7,
-                    thinkingConfig = new { thinkingLevel = "HIGH", includeThoughts = true }
+                    thinkingConfig = new { thinkingLevel, includeThoughts = true }
                 };
             }
             else
@@ -208,10 +291,9 @@ namespace Claude4Net.Api
             var assistantParts = new List<object>();
             int toolCallIndex = 0;
 
-            // SSE 스트림 파싱
-            while (await reader.ReadLineAsync() is { } line)
+            // Parse SSE stream events from the Gemini API response
+            while (await reader.ReadLineAsync(ct) is { } line)
             {
-                if (ct.IsCancellationRequested) break;
                 if (string.IsNullOrWhiteSpace(line)) continue;
                 if (line.StartsWith("data: ")) line = line.Substring(6);
                 if (line == "[" || line == "," || line == "]") continue;
@@ -223,7 +305,7 @@ namespace Claude4Net.Api
                 {
                     var candidate = candidates[0];
 
-                    // 안전 필터링 처리
+                    // Handle safety filter blocks
                     if (candidate.TryGetProperty("finishReason", out var reasonProp))
                     {
                         if (reasonProp.GetString() == "SAFETY")
@@ -238,24 +320,38 @@ namespace Claude4Net.Api
                     {
                         foreach (var part in parts.EnumerateArray())
                         {
-                            if (part.TryGetProperty("text", out var textProp))
+                            // Capture the entire part to preserve metadata like thought_signature
+                            assistantParts.Add(part.Clone());
+
+                            if (part.TryGetProperty("thought", out var thoughtFlag) &&
+                                thoughtFlag.ValueKind == JsonValueKind.True &&
+                                part.TryGetProperty("text", out var thoughtTextProp))
+                            {
+                                string thoughtText = thoughtTextProp.GetString() ?? "";
+                                if (!string.IsNullOrEmpty(thoughtText))
+                                {
+                                    yield return new LLMStreamEvent { Type = LLMStreamEventType.ThinkingDelta, Delta = thoughtText };
+                                }
+                            }
+                            else if (part.TryGetProperty("text", out var textProp))
                             {
                                 string text = textProp.GetString() ?? "";
                                 fullText.Append(text);
-                                assistantParts.Add(new { text = text });
                                 yield return new LLMStreamEvent { Type = LLMStreamEventType.TextDelta, Delta = text };
                             }
                             else if (part.TryGetProperty("functionCall", out var funcCall))
                             {
-                                // 도구 호출 처리
+                                // Process function call responses from the model
                                 string callName = funcCall.GetProperty("name").GetString()!;
+                                // Gemini requires that the response name matches the call name EXACTLY.
+                                // We use a synthetic ID for internal tracking in ToolUseRequest,
+                                // but we MUST map it back to the original name in AddMessage.
                                 string callId = $"{callName}_{toolCallIndex++}";
                                 var call = new ToolUseRequest { Id = callId, Name = callName, Input = funcCall.GetProperty("args").Clone() };
-                                
+
                                 _toolCallIdToNameMap[callId] = callName;
-                                
+
                                 toolCalls.Add(call);
-                                assistantParts.Add(part.Clone());
                                 yield return new LLMStreamEvent { Type = LLMStreamEventType.ToolCallStart, ToolCall = call };
                             }
                         }

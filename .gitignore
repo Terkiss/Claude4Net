@@ -19,12 +19,44 @@ config.local.json
 .idea/
 .vscode/
 *.swp
+__pycache__/
+*.py[cod]
+.pytest_cache/
 
 # Docs
 [Dd]ocuments/
 [Oo]pen[Ss]pace/
 
+# Agent runtime prompt projections
+agent_*_prompt.md
+
+# Ralph loop runtime artifacts
+worker-result.md
+judge-result.md
+final-control-result.md
+ralph-queue-state.md
+.claude4net/
+
 # Images
 *.png
 *.jpg
 *.jpeg
+!docs/pic/*
+!docs/**/*.png
+!docs/**/*.jpg
+!docs/**/*.jpeg
+
+# Local SDK and Android build artifacts
+Claude4Net.JaVaSDK/
+Claude4Net.Tests/TestResults/
+TestResults/
+*.bak
+android/.gradle/
+android/local.properties
+android/**/build/
+android/**/.cxx/
+android/**/.externalNativeBuild/
+node_modules/
+MapleScouter/
+[Pp]ublish/
+scratch/

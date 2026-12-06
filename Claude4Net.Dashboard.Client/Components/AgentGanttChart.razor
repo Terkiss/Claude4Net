@@ -1,0 +1,210 @@
+@using Claude4Net.SDK.Telemetry
+@using Microsoft.AspNetCore.SignalR.Client
+@inject NavigationManager Navigation
+
+<div class="cyber-card p-3 h-100" style="background: rgba(13, 18, 31, 0.85); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px;">
+    <!-- Gantt Header -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between mb-3 pb-2 border-bottom border-secondary border-opacity-25">
+        <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-diagram-3-fill text-cyan" style="color: var(--neon-cyan);"></i>
+            <h6 class="mb-0 fw-bold text-light font-monospace" style="font-size: 0.95rem; letter-spacing: -0.2px;">Multi-Agent Gantt Timeline Tracker</h6>
+            <span class="badge badge-neon-purple font-monospace small px-2 py-0">Ralph Loop</span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <span class="small text-muted font-monospace d-none d-sm-inline">Active:</span>
+            <span class="badge badge-neon-cyan font-monospace px-2 py-1">
+                <span class="pulse-dot me-1"></span> @(Timeline?.CurrentActiveAgent ?? "Universal Final Controller")
+            </span>
+        </div>
+    </div>
+
+    <!-- Timeline Horizontal Scale Ruler -->
+    <div class="d-flex justify-content-between text-muted font-monospace mb-2 px-2" style="font-size: 0.68rem; border-bottom: 1px dashed rgba(255,255,255,0.08); padding-bottom: 3px;">
+        <span>0m</span>
+        <span>20m</span>
+        <span>40m</span>
+        <span>60m</span>
+        <span>80m</span>
+        <span>100m</span>
+        <span>120m+</span>
+    </div>
+
+    <!-- Gantt Multi-Agent Lanes -->
+    <div class="d-flex flex-column gap-2" style="max-height: 260px; overflow-y: auto;">
+        @if (Timeline == null || Timeline.Spans == null || Timeline.Spans.Count == 0)
+        {
+            <div class="text-center py-4 text-muted small font-monospace">
+                <div class="spinner-border spinner-border-sm text-info me-2" role="status"></div>
+                <span>세션 간트 타임라인 데이터를 불러오는 중...</span>
+            </div>
+        }
+        else
+        {
+            @foreach (var span in Timeline.Spans)
+            {
+                var isSelected = _selectedSpan?.SpanId == span.SpanId;
+                double maxTime = Timeline.TotalDurationMs > 0 ? Timeline.TotalDurationMs : 720000;
+                double leftPct = Math.Max(0, Math.Min(80, (span.StartOffsetMs / maxTime) * 100.0));
+                double widthPct = Math.Max(15, Math.Min(95 - leftPct, (span.DurationMs / maxTime) * 100.0));
+
+                <div class="gantt-lane-row p-2 rounded @(isSelected ? "selected-lane" : "")"
+                     style="background: rgba(18, 24, 38, 0.6); border: 1px solid @(isSelected ? "var(--neon-cyan)" : "rgba(255,255,255,0.05)"); cursor: pointer; transition: all 0.2s ease;"
+                     @onclick="() => SelectSpan(span)">
+
+                    <div class="d-flex align-items-center justify-content-between mb-1">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge @GetRoleBadgeClass(span.AgentRole) font-monospace" style="font-size: 0.68rem;">
+                                @GetRoleIcon(span.AgentRole) @span.AgentRole
+                            </span>
+                            <span class="text-light fw-bold font-monospace" style="font-size: 0.76rem;">@span.Phase</span>
+                            <span class="text-secondary font-monospace d-none d-md-inline" style="font-size: 0.7rem;">- @span.CurrentAction</span>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="font-monospace text-muted" style="font-size: 0.68rem;">@((span.DurationMs / 1000.0).ToString("F0"))s</span>
+                            <span class="badge @GetStatusBadgeClass(span.Status) font-monospace" style="font-size: 0.62rem;">
+                                @span.Status
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Progress Bar Track -->
+                    <div class="gantt-track position-relative rounded" style="height: 14px; background: rgba(255,255,255,0.04); overflow: hidden;">
+                        <div class="gantt-bar position-absolute top-0 bottom-0 rounded @GetGanttBarAnimation(span.Status)"
+                             style="left: @(leftPct)%; width: @(widthPct)%; background: @GetGanttBarColor(span.AgentRole, span.Status); box-shadow: @(span.Status == "Running" ? "0 0 8px #00f0ff" : "none");">
+                            <div class="h-100 position-relative">
+                                @if (span.Status == "Running")
+                                {
+                                    <div class="gantt-stripe-anim h-100 w-100"></div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+    </div>
+
+    <!-- Selected Span Interactive Control Panel -->
+    @if (_selectedSpan != null)
+    {
+        <div class="mt-3 p-3 rounded" style="background: rgba(9, 13, 22, 0.95); border: 1px solid rgba(0, 240, 255, 0.35); box-shadow: 0 0 15px rgba(0, 240, 255, 0.1);">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 pb-2 border-bottom border-secondary border-opacity-25">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge badge-neon-purple font-monospace">@_selectedSpan.AgentRole</span>
+                    <span class="text-light fw-bold font-monospace">@_selectedSpan.Phase (@_selectedSpan.TaskId)</span>
+                    <span class="badge @GetStatusBadgeClass(_selectedSpan.Status) font-monospace">@_selectedSpan.Status</span>
+                </div>
+                <!-- Interactive Action Buttons -->
+                <div class="d-flex align-items-center gap-2">
+                    <button class="btn btn-sm btn-outline-warning font-monospace" style="font-size: 0.72rem;" @onclick="() => PauseTask(_selectedSpan.TaskId)" title="에이전트 일시정지">
+                        <i class="bi bi-pause-fill me-1"></i> 일시정지
+                    </button>
+                    <button class="btn btn-sm btn-outline-info font-monospace" style="font-size: 0.72rem;" @onclick="() => RetryTask(_selectedSpan.TaskId)" title="태스크 Rework 재시도">
+                        <i class="bi bi-arrow-clockwise me-1"></i> Rework 재시도
+                    </button>
+                    <button class="btn btn-sm btn-outline-danger font-monospace" style="font-size: 0.72rem;" @onclick="() => CancelTask(_selectedSpan.TaskId)" title="태스크 강제 중단">
+                        <i class="bi bi-x-circle me-1"></i> 중단
+                    </button>
+                </div>
+            </div>
+            <div class="d-flex flex-wrap justify-content-between align-items-center font-monospace text-muted" style="font-size: 0.75rem;">
+                <div><span class="text-info fw-bold">액션:</span> @_selectedSpan.CurrentAction</div>
+                <div><span class="text-secondary">상세:</span> @_selectedSpan.Details</div>
+            </div>
+        </div>
+    }
+</div>
+
+<style>
+    .selected-lane {
+        box-shadow: 0 0 10px rgba(0, 240, 255, 0.2);
+    }
+    .gantt-stripe-anim {
+        background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.3) 50%, rgba(255,255,255,0) 100%);
+        background-size: 200% 100%;
+        animation: stripeGlow 1.8s infinite linear;
+    }
+    @@keyframes stripeGlow {
+        0% { transform: translateX(-100%); }
+        100% { transform: translateX(100%); }
+    }
+</style>
+
+@code {
+    [Parameter] public MultiAgentGanttTimelineDto? Timeline { get; set; }
+    [Parameter] public EventCallback<string> OnAgentSelected { get; set; }
+
+    private AgentActivitySpanDto? _selectedSpan;
+
+    private void SelectSpan(AgentActivitySpanDto span)
+    {
+        _selectedSpan = span;
+        if (OnAgentSelected.HasDelegate)
+        {
+            OnAgentSelected.InvokeAsync(span.AgentRole);
+        }
+    }
+
+    private async Task PauseTask(string taskId)
+    {
+        if (_selectedSpan != null) _selectedSpan.Status = "Paused";
+    }
+
+    private async Task RetryTask(string taskId)
+    {
+        if (_selectedSpan != null) _selectedSpan.Status = "Rework";
+    }
+
+    private async Task CancelTask(string taskId)
+    {
+        if (_selectedSpan != null) _selectedSpan.Status = "Failed";
+    }
+
+    private string GetRoleIcon(string role) => role switch
+    {
+        "Orchestrator" => "🎀",
+        "AGY Worker" => "🛠️",
+        "First Reviewer" => "🔍",
+        "Tech Expert" => "⚖️",
+        "Universal Final Controller" => "🛡️",
+        _ => "🤖"
+    };
+
+    private string GetRoleBadgeClass(string role) => role switch
+    {
+        "Orchestrator" => "badge-neon-purple",
+        "AGY Worker" => "badge-neon-cyan",
+        "First Reviewer" => "badge-neon-emerald",
+        "Tech Expert" => "badge bg-warning text-dark",
+        "Universal Final Controller" => "badge-neon-cyan",
+        _ => "badge bg-dark"
+    };
+
+    private string GetStatusBadgeClass(string status) => status switch
+    {
+        "Success" => "badge-neon-emerald",
+        "Running" => "badge-neon-cyan",
+        "Rework" => "badge bg-warning text-dark",
+        "Paused" => "badge bg-secondary",
+        "Failed" => "badge bg-danger",
+        _ => "badge bg-dark"
+    };
+
+    private string GetGanttBarColor(string role, string status)
+    {
+        if (status == "Running") return "linear-gradient(90deg, #3b82f6, #00f0ff)";
+        if (status == "Rework") return "linear-gradient(90deg, #f59e0b, #fbbf24)";
+        if (status == "Failed") return "linear-gradient(90deg, #ef4444, #f87171)";
+        return role switch
+        {
+            "Orchestrator" => "linear-gradient(90deg, #8b5cf6, #c084fc)",
+            "AGY Worker" => "linear-gradient(90deg, #2563eb, #38bdf8)",
+            "First Reviewer" => "linear-gradient(90deg, #059669, #34d399)",
+            "Tech Expert" => "linear-gradient(90deg, #d97706, #fbbf24)",
+            "Universal Final Controller" => "linear-gradient(90deg, #0891b2, #22d3ee)",
+            _ => "linear-gradient(90deg, #475569, #94a3b8)"
+        };
+    }
+
+    private string GetGanttBarAnimation(string status) => status == "Running" ? "running-glow" : "";
+}

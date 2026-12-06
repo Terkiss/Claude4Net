@@ -46,17 +46,26 @@ namespace Claude4Net.Tools
             var input = JsonSerializer.Deserialize<BashInput>(arguments, options)
                         ?? throw new ArgumentException("Invalid arguments for BashTool");
 
+            string cmdToRun = input.command.Trim();
+            if (string.Equals(cmdToRun, "cd", StringComparison.OrdinalIgnoreCase) || string.Equals(cmdToRun, "pwd", StringComparison.OrdinalIgnoreCase))
+            {
+                cmdToRun = "(Get-Location).Path";
+            }
+
             // [보안 및 설정] PowerShell을 사용하여 명령을 격리된 환경(NoProfile)에서 실행합니다.
             using var process = new Process();
             process.StartInfo.FileName = "powershell.exe";
-            process.StartInfo.Arguments = $"-NoProfile -Command \"{input.command}\"";
+            process.StartInfo.Arguments = $"-NoProfile -Command \"{cmdToRun}\"";
             process.StartInfo.RedirectStandardOutput = true;
             process.StartInfo.RedirectStandardError = true;
             process.StartInfo.UseShellExecute = false;
             process.StartInfo.CreateNoWindow = true;
             
-            // 작업 디렉토리 설정: AppState에 설정된 CWD가 있으면 사용하고, 없으면 현재 디렉토리를 사용합니다.
-            process.StartInfo.WorkingDirectory = string.IsNullOrEmpty(AppState.CurrentCwd) ? Environment.CurrentDirectory : AppState.CurrentCwd;
+            // 작업 디렉토리 설정: AppState에 설정된 CWD가 존재하면 사용하고, 없으면 현재 디렉토리를 사용합니다.
+            string effectiveCwd = (!string.IsNullOrEmpty(AppState.CurrentCwd) && Directory.Exists(AppState.CurrentCwd))
+                ? AppState.CurrentCwd
+                : Environment.CurrentDirectory;
+            process.StartInfo.WorkingDirectory = effectiveCwd;
 
             process.Start();
             

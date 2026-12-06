@@ -22,7 +22,7 @@ namespace Claude4Net.Runtime
                 CreatedAt = DateTime.UtcNow,
                 LastUpdatedAt = DateTime.UtcNow
             };
-            
+
             // Add default gates for Planning phase
             task.Gates.Add(new CoordinateGate { Name = "DesignDoc", IsPassed = false, IsEvidenceRequired = true });
             task.Gates.Add(new CoordinateGate { Name = "ResourceCheck", IsPassed = false, IsEvidenceRequired = false });
@@ -43,13 +43,54 @@ namespace Claude4Net.Runtime
             // Validation: Cannot move to Execution if Planning gates are not passed
             if (nextPhase == CoordinatePhase.Execution && task.CurrentPhase == CoordinatePhase.Planning)
             {
+                if (task.SpecId != null)
+                {
+                    SeedSpecRecord? spec = null;
+                    if (!string.IsNullOrEmpty(AppState.CurrentCwd))
+                    {
+                        string specPath = System.IO.Path.Combine(AppState.CurrentCwd, ".claude4net", "specs", task.SpecId, "seed-spec.json");
+                        if (System.IO.File.Exists(specPath))
+                        {
+                            try
+                            {
+                                string json = System.IO.File.ReadAllText(specPath);
+                                spec = System.Text.Json.JsonSerializer.Deserialize<SeedSpecRecord>(json, new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                            }
+                            catch (Exception)
+                            {
+                            }
+                        }
+                    }
+
+                    if (spec == null)
+                    {
+                        if (task.SpecLockedAt == null)
+                        {
+                            return $"Error: Cannot transition to Execution. Attached Spec '{task.SpecId}' must be locked first.";
+                        }
+                    }
+                    else
+                    {
+                        if (spec.Status != SeedSpecStatus.Locked)
+                        {
+                            return $"Error: Cannot transition to Execution. Attached Spec '{task.SpecId}' must be locked first.";
+                        }
+
+                        var unansweredBlocking = spec.OpenQuestions?.Where(q => q.IsBlocking && string.IsNullOrEmpty(q.Answer)).ToList();
+                        if (unansweredBlocking != null && unansweredBlocking.Any())
+                        {
+                            return $"Error: Cannot transition to Execution. Attached Spec '{task.SpecId}' has unanswered blocking questions: {string.Join(", ", unansweredBlocking.Select(q => q.Question))}";
+                        }
+                    }
+                }
+
                 var pendingGates = task.Gates.Where(g => !g.IsPassed).ToList();
                 if (pendingGates.Any())
                 {
                     return $"Error: Cannot transition to Execution. Pending gates: {string.Join(", ", pendingGates.Select(g => g.Name))}";
                 }
             }
-            
+
             // Validation: Cannot move to Verification if Execution gates are not passed
             if (nextPhase == CoordinatePhase.Verification && task.CurrentPhase == CoordinatePhase.Execution)
             {
@@ -116,7 +157,7 @@ namespace Claude4Net.Runtime
                 Details = details,
                 Timestamp = DateTime.UtcNow
             };
-            
+
             gate.Evidences.Add(evidence);
             task.LastUpdatedAt = DateTime.UtcNow;
             task.History.Add($"Evidence added to Gate '{gateName}' by {author} at {evidence.Timestamp}");
@@ -211,6 +252,20 @@ namespace Claude4Net.Runtime
 
              UpdateMergeReadiness(task);
              return $"Success: Review status for task '{taskId}' set to {decision}.";
+        }
+
+        public void SyncGatesFromSpec(string taskId, SeedSpecRecord spec)
+        {
+            if (!AppState.Tasks.TryGetValue(taskId, out var st) || st is not CoordinateTask task) return;
+
+            task.SpecId = spec.Id;
+            task.SpecLockedAt = spec.Status == SeedSpecStatus.Locked ? DateTime.UtcNow : null;
+            foreach(var ac in spec.AcceptanceCriteria)
+            {
+                string gateName = "Spec-" + ac.Id;
+                if (!task.Gates.Any(x => x.Name == gateName))
+                    task.Gates.Add(new CoordinateGate { Name = gateName, IsEvidenceRequired = ac.Required, IsPassed = !ac.Required });
+            }
         }
     }
 }

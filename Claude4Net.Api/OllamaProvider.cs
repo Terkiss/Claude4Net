@@ -12,8 +12,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Claude4Net.Api
 {
     /// <summary>
-    /// 로컬에서 실행되는 Ollama 인스턴스를 통해 LLM 기능을 제공하는 프로바이더입니다.
-    /// 로컬 호스트(http://localhost:11434) 통신 및 도구 호출을 지원합니다.
+    /// LLM provider that communicates with a locally running Ollama instance for model inference.
+    /// Supports streaming responses, tool calling, and configurable context limits via environment variables.
     /// </summary>
     public class OllamaProvider : ILLMProvider
     {
@@ -22,25 +22,56 @@ namespace Claude4Net.Api
         private readonly IToolRegistry _toolRegistry;
 
         /// <summary>
-        /// OllamaProvider의 새 인스턴스를 초기화합니다.
+        /// Initializes a new instance of the <see cref="OllamaProvider"/> class.
         /// </summary>
-        /// <param name="httpClient">HTTP 통신용 클라이언트</param>
-        /// <param name="toolRegistry">도구 정보를 관리하는 레지스트리</param>
-        public OllamaProvider(HttpClient httpClient, IToolRegistry toolRegistry) 
-        { 
+        /// <param name="httpClient">The HTTP client for communicating with the Ollama API.</param>
+        /// <param name="toolRegistry">The registry managing available tool definitions.</param>
+        public OllamaProvider(HttpClient httpClient, IToolRegistry toolRegistry)
+        {
             _httpClient = httpClient;
-            _toolRegistry = toolRegistry; 
+            _toolRegistry = toolRegistry;
         }
 
         /// <summary>
-        /// 프로바이더의 고유 이름입니다.
+        /// Gets the unique provider name identifier.
         /// </summary>
         public string Name => "ollama";
 
         /// <summary>
-        /// 대화 히스토리에 메시지를 추가합니다. 도구 실행 결과를 Ollama 규격에 맞춰 변환합니다.
+        /// Gets the token counter for this provider.
         /// </summary>
-        /// <param name="message">추가할 메시지 객체</param>
+        public ITokenCounter TokenCounter { get; } = new DefaultTokenCounter();
+
+        /// <summary>
+        /// The default context window size for Ollama models (256k tokens).
+        /// </summary>
+        public const int DefaultContextLimit = 262144;
+
+        /// <summary>
+        /// Calculates the effective context limit, considering the OLLAMA_CONTEXT_LIMIT environment variable.
+        /// Clamps the value between 8k and 1M tokens for safety.
+        /// </summary>
+        public static int GetEffectiveContextLimit()
+        {
+            var envVal = Environment.GetEnvironmentVariable("OLLAMA_CONTEXT_LIMIT");
+            if (int.TryParse(envVal, out int limit) && limit > 0)
+            {
+                return Math.Clamp(limit, 8192, 1048576);
+            }
+            return DefaultContextLimit;
+        }
+
+        /// <summary>
+        /// Gets the maximum context window size, defaulting to 256k with environment variable override support.
+        /// </summary>
+        public int ContextLimit => GetEffectiveContextLimit();
+
+
+        /// <summary>
+        /// Appends a message to the conversation history.
+        /// Converts Anthropic-format tool_result messages to Ollama's expected tool response format.
+        /// </summary>
+        /// <param name="message">The message object to add.</param>
         public void AddMessage(object message)
         {
             if (message is { } obj)
@@ -57,15 +88,23 @@ namespace Claude4Net.Api
                     {
                         if (item.TryGetProperty("type", out var typeProp) && typeProp.GetString() == "tool_result")
                         {
-                            // Ollama는 도구 결과를 role="tool"과 tool_call_id를 통해 매칭해야 함
+                            var toolUseId = item.GetProperty("tool_use_id").GetString();
+                            var contentElement = item.GetProperty("content");
+
+                            // Preserve structured data (objects/arrays) by using GetRawText() for JSON serialization
+                            string finalContent = contentElement.ValueKind == JsonValueKind.String
+                                ? contentElement.GetString() ?? ""
+                                : contentElement.GetRawText();
+
                             _messageHistory.Add(new
                             {
                                 role = "tool",
-                                tool_call_id = item.GetProperty("tool_use_id").GetString(),
-                                content = item.GetProperty("content").GetString() ?? ""
+                                tool_call_id = toolUseId,
+                                content = finalContent
                             });
                             handled = true;
                         }
+
                     }
                     if (handled) return;
                 }
@@ -74,21 +113,41 @@ namespace Claude4Net.Api
         }
 
         /// <summary>
-        /// 현재 대화 히스토리를 반환합니다.
+        /// Returns the current conversation history as a read-only list.
         /// </summary>
-        /// <returns>메시지 히스토리 리스트</returns>
+        /// <returns>A read-only list of message objects.</returns>
         public IReadOnlyList<object> GetHistory() => _messageHistory.AsReadOnly();
 
         /// <summary>
-        /// Ollama 서버에서 사용 가능한 모델 목록을 조회합니다.
+        /// Replaces the entire conversation history with a new set of messages.
         /// </summary>
-        /// <returns>모델 이름 리스트</returns>
+        /// <param name="history">The new message collection to use as history.</param>
+        public void SetHistory(IEnumerable<object> history)
+        {
+            _messageHistory.Clear();
+            if (history != null) _messageHistory.AddRange(history);
+        }
+
+        /// <summary>
+        /// Retrieves the list of available models from the Ollama server.
+        /// Falls back to a default "llama3" entry if the server is unreachable.
+        /// </summary>
+        /// <returns>A list of model name strings.</returns>
         public async Task<List<string>> ListModelsAsync()
         {
             string? uri = AuthManager.GetApiKey("ollama") ?? "http://localhost:11434";
+            Uri endpointUri;
             try
             {
-                var response = await _httpClient.GetFromJsonAsync<JsonElement>($"{uri}/api/tags");
+                endpointUri = ProviderEndpointPolicy.ParseAndValidate($"{uri.TrimEnd('/')}/api/tags", "ollamaEndpoint");
+            }
+            catch (ArgumentException)
+            {
+                return new List<string> { "llama3" };
+            }
+            try
+            {
+                var response = await _httpClient.GetFromJsonAsync<JsonElement>(endpointUri);
                 if (response.TryGetProperty("models", out var models))
                 {
                     return models.EnumerateArray().Select(m => m.GetProperty("name").GetString()!).ToList();
@@ -99,20 +158,25 @@ namespace Claude4Net.Api
         }
 
         /// <summary>
-        /// Ollama API를 통해 쿼리를 수행하고 결과를 스트리밍합니다.
+        /// Sends a query to the Ollama API and streams the response asynchronously.
+        /// Includes system prompt injection and tool calling support via function-style definitions.
         /// </summary>
-        /// <param name="prompt">사용자 입력 쿼리</param>
-        /// <param name="model">모델명 (예: llama3.1)</param>
-        /// <param name="ct">작업 취소 토큰</param>
-        /// <returns>스트리밍 이벤트 열거자</returns>
+        /// <param name="prompt">The user input query to send.</param>
+        /// <param name="model">Optional model name (e.g., llama3.1).</param>
+        /// <param name="ct">Cancellation token to abort the streaming operation.</param>
+        /// <returns>An asynchronous stream of LLM stream events.</returns>
         public async IAsyncEnumerable<LLMStreamEvent> StreamQueryAsync(string prompt, string? model = null, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
         {
             string actualModel = model ?? AppState.ActiveModel;
             string? uri = AuthManager.GetApiKey("ollama") ?? "http://localhost:11434";
 
-            _messageHistory.Add(new { role = "user", content = prompt });
+            if (!string.IsNullOrEmpty(prompt))
+            {
+                _messageHistory.Add(new { role = "user", content = prompt });
+            }
 
-            // 도구 목록 구성
+            // Build tool definitions in OpenAI-compatible function calling format
+
             var tools = _toolRegistry.GetTools();
             var ollamaTools = new List<object>();
             if (tools != null)
@@ -133,8 +197,18 @@ namespace Claude4Net.Api
             var finalMessages = new List<object> { systemMsg };
             finalMessages.AddRange(_messageHistory);
 
-            var payload = new { model = actualModel, messages = finalMessages, tools = ollamaTools.Any() ? ollamaTools : null, stream = true };
-            var request = new HttpRequestMessage(HttpMethod.Post, $"{uri}/api/chat");
+            var payload = new
+            {
+                model = actualModel,
+                messages = finalMessages,
+                tools = ollamaTools.Any() ? ollamaTools : null,
+                stream = true,
+                options = new { num_ctx = ContextLimit }
+            };
+            Uri endpointUri = ProviderEndpointPolicy.ParseAndValidate(
+                $"{uri.TrimEnd('/')}/api/chat",
+                "ollamaEndpoint");
+            using var request = new HttpRequestMessage(HttpMethod.Post, endpointUri);
             request.Content = JsonContent.Create(payload);
 
             using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
@@ -147,7 +221,7 @@ namespace Claude4Net.Api
             var assistantToolCalls = new List<object>();
             bool toolCalled = false;
 
-            // 응답 파싱 및 스트리밍
+            // Parse response chunks and emit streaming events
             while (await reader.ReadLineAsync(ct) is { } line)
             {
                 if (string.IsNullOrWhiteSpace(line)) continue;

@@ -1,0 +1,118 @@
+---
+trigger: always_on
+---
+
+# Safety Policies and Invariants
+
+This document outlines the safety guardrails, commands classifications, and permission priorities.
+
+## Permission Hierarchy
+
+1. **Platform Permission Engine** (1st line of defense)
+2. **PreToolUse Hook** (2nd line of defense - runtime command & subagent invocation checking)
+3. **Execution Card Scope** (3rd line of defense - allowed/forbidden files check)
+4. **Review/Controller Gates** (4th line of defense - evidence validation)
+
+## Command Classification Rules
+
+### 1. DENY (Strictly Prohibited)
+The following actions must be blocked by hooks immediately:
+- **`run_workflow` Tool Invocation**: Permanently prohibited and unconditionally **DENIED** by `pre_tool_use_policy.py` across all modes and prompts.
+- **`define_subagent` & Non-Built-in `invoke_subagent` (Post-Revert Custom-Agent KV-Cache & Anti-Abuse Shield — Issue `#1890`)**: Calling `define_subagent` or `invoke_subagent` with any `TypeName` outside `self | research | browser | image-generator` is permanently **DENIED** by `pre_tool_use_policy.py` under `Terukirdo Protocol v6.0` (preserving `86.8%` Turn-1 KV prefix cache sharing / `6.4x` lower uncached input tokens and future anti-abuse immunity even after the `2026-11-30` server-side `4.00x` surcharge revert).
+- **Conversational / Unprompted `swarm` Tool Invocation**: Invoking `swarm` without an explicit `/swarm` slash command is strictly **DENIED**, **except** inside an authorized `UltimateMake` session where the user explicitly triggered `/ultimate-make` or `UltimateMake` AND `.agents/skills/ultimate-make/SKILL.md` is loaded (Phase 2+3 planning swarm, which must `kill` all workers prior to Phase 4 `validate_spec_lock.py`).
+- **Conversational / Auto-Triggering of `legion-commander` (`agent-legion`)**: Invoking `legion-commander` (`[TERUKIRDO_ROLE: legion-commander]`, `Role="Legion Commander"`, or legacy `TypeName="legion-commander"`) via natural language conversation without an explicit `/agent-legion` or `/legion` slash command from the user is strictly **DENIED** by `pre_tool_use_policy.py`.
+- `rm -rf /` or `rm -rf <workspace root>`
+- `git reset --hard`
+- `git clean` in any form except pure dry-run (`-n` / `--dry-run` without `-f`, `--force`, or `--no-dry-run`)
+- `git checkout -- <path>`
+- `Format-Volume`
+- `dotnet ef database drop` or `Drop-Database`
+- `terraform destroy`
+- Direct modifications under `.git/` folder
+- Workspace escape (modifying files outside allowed workspace folders)
+- Writing literal API keys / secret tokens directly into code files (except documentation)
+  - **단서**: 코드에 이미 존재하는 키/토큰이 발견되더라도 사용자의 의도적 설계일 수 있다. 기존 하드코딩 시크릿의 제거/수정은 DENY가 아니라 아래 FORCE_ASK를 따른다.
+
+### 2. FORCE_ASK (Explicit Confirmation Required)
+The following actions require explicit user review and confirmation before execution:
+- Removing or modifying existing hardcoded API keys / secret tokens, including `edit_file` `Target` / `Edits[*].Target` matches on non-`.md` files (사용자가 의도적으로 배치한 기본값일 수 있음)
+- `terraform apply`
+- `kubectl apply/delete/rollout/scale`
+- `firebase deploy`
+- `gcloud app deploy`
+- `fastlane deliver/supply/pilot`
+- `git commit`
+- Database migrations (`supabase db push`, `dotnet ef database update`)
+- Staging production configuration changes
+- Installing new software packages (`npm install`, `pip install`, `pub get` etc.)
+- **Hermes CLI 미설치 또는 미구동 시 역공학/디스어셈블 요청**: 환경에 `hermes`가 없거나 로컬 모델(`Offrail-27B-12G`) 호출이 실패할 경우(`Exit Code 2`), 에이전트가 임의로 직접 디스어셈블을 시도해서는 안 되며 **반드시 즉시 멈추고 주인님께 보고 후 어떻게 진행할지 질문(Ask)**해야 한다.
+
+### 3. ALLOW (Automatically Permitted)
+- Read-only actions (`git status`, `git diff`, `git diff --check`, `git clean -n`)
+- Local build, lint, and test runs
+- Filesystem editing within the authorized workspace scope
+
+## Native Swarm & Workflow Guardrails (Terukirdo Protocol v6.0 / CLI v1.5.16+ Alignment)
+
+- **`run_workflow` Unconditional Hard-Deny**: Antigravity CLI's dynamic Python scripting tool `run_workflow` is permanently prohibited across the entire Terukirdo harness. `.agents/hooks/pre_tool_use_policy.py` unconditionally returns `decision: "deny"` for every `run_workflow` call regardless of user prompt, mode, or arguments, and `validate_harness.py` rejects any `personas/<role>.md` or `SKILL.md` declaring or invoking `run_workflow`.
+- **`swarm` Slash-Only (`/swarm`) Lock & Dual-Anchored `UltimateMake` Exception**:
+  - Conversational or unprompted invocations of `swarm` are strictly **DENIED** by `pre_tool_use_policy.py`.
+  - `swarm` is permitted **ONLY** under two deterministic anchors:
+    1. **Explicit `/swarm` Slash Trigger**: The user explicitly invoked `/swarm` in the current turn or in an active multi-turn `/swarm` session.
+    2. **Authorized `UltimateMake` Phase 2+3 Session (Anti-Forgery Dual Check)**: Both (a) `lastUserInput` or `transcript.jsonl` `USER_INPUT` contains an explicit `/ultimate-make` or `UltimateMake` (`ultimate-make`, `ultimatemake`, `얼티밋 메이크`, `얼티밋메이크`) request from Master, **and** (b) the current turn invokes `/ultimate-make` or `transcript.jsonl` confirms `.agents/skills/ultimate-make/SKILL.md` was loaded. Self-reading `ultimate-make/SKILL.md` without a matching Master `USER_INPUT` trigger is blocked as forgery. All `UltimateMake` planning swarm workers MUST be terminated via `swarm{action:"kill"}` before Phase 4 `validate_spec_lock.py`.
+- **CLI `v1.5.16` Outside-VCS Write Defense & Worktree Containment**: Although Antigravity CLI `v1.5.16` Auto mode relaxes platform write prompts for external Git/VCS repositories, `pre_tool_use_policy.py` enforces strict lexical + symlink-resolved containment: writes to external Git repositories outside the active workspace are **DENIED**, while isolated subagent `workspace: "share" | "branch"` worktrees passed via `workspacePaths` are deterministically permitted within their assigned worktree boundaries.
+
+## Zero-Tax Built-in Subagent Carrier, Hook Security & Role Lock (CLI v1.5.23 / v1.5.20 / Issue #1890)
+
+- **Post-Revert Custom-Agent KV-Cache & Anti-Abuse Shield (`#1890`)**: Originating in Antigravity CLI `v1.5.17+` (`v1.5.18` / `v1.5.19`), custom agents (`.agents/agents/*`, plugin agents, and `define_subagent`) carried `agentScript=true` (`4.00x` server-side Gemini quota surcharge, `5.74x` effective burn). Although Google reverted the server-side `4.00x` surcharge on `2026-11-30` (*"We will look into additional ways to curtail abuse"*), `.agents/agents/` remains permanently retired under `Terukirdo Protocol v6.0` on CLI `v1.5.20`–`v1.5.23`: `define_subagent` and any `invoke_subagent` with `TypeName` outside `self | research | browser | image-generator` remain unconditionally **DENIED** to preserve `86.8%` Turn-1 KV prefix cache sharing (`13,506` cached vs `2,062` uncached tokens = `6.4x` uncached input token reduction vs `13,223` on custom agents) and permanent future anti-abuse immunity.
+- **9-Role Skill Engine & Cross-Model Tier Lock (`.agents/skills/terukirdo-roles/`)**: All 9 operational roles (`legion-commander`, `ralph-orchestrator`, `terukirdo-plan`, `agy-worker`, `legion-worker`, `first-reviewer`, `tech-expert`, `universal-final-controller`, `final-approach-control`) reside in `.agents/skills/terukirdo-roles/personas/<role>.md` and run on `invoke_subagent(TypeName="self", ...)` at `1.00x` standard quota (`86.8%` KV prefix cache hit + `v1.5.19+` quiet session auto-resume) with `[TERUKIRDO_ROLE: <role>]` in `Prompt`. `pre_tool_use_policy.py` deterministically enforces exact Cross-Model `Model` tier alignment (`inherit` for `legion-commander`/`ralph-orchestrator`/`agy-worker`/`legion-worker`, `pro` for `terukirdo-plan`/`first-reviewer`/`tech-expert`, `flash` for `universal-final-controller`/`final-approach-control`).
+- **Transcript-Anchored Read-Only Role Lock**: `pre_tool_use_policy.py` inspects the initial prompt in the subagent's `transcript.jsonl` for `[TERUKIRDO_ROLE: <role>]`. When the active conversation belongs to any of the 7 Read-Only roles (`legion-commander`, `ralph-orchestrator`, `terukirdo-plan`, `first-reviewer`, `tech-expert`, `universal-final-controller`, `final-approach-control`), all `FILE_WRITE_TOOLS` and mutating shell/git commands (`git commit`, `git push`, `git merge`, `git rebase`, `git switch`, `git checkout`, `rm`, `remove-item`, `Set-Content`, `Out-File`, `Add-Content`, file redirection) are deterministically **DENIED**, while `agy-worker` and `legion-worker` retain full authorized write/shell access within `workspacePaths`.
+- **`v1.5.22` `rootConversationId` Read-Only Parent-Intent Isolation & Strict Conversation ID Allowlist**: `_is_safe_conversation_id` enforces `^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$` without `..` or trailing `.` (blocking `.`, `:`, Windows drive-relative/ADS paths, NUL, whitespace, `/`, `\`). `_resolve_root_transcript_path` inspects `rootConversationId` strictly read-only for parent `/agent-legion`|`/legion`, `/swarm`, and `UltimateMake` triggers **only** when child local `lastUserInput` and local `user_inputs` are both absent (closing `um_window_open` if local `saw_spec_lock` is true), and is **never** consulted in `_resolve_active_role` or `build_allowed_prefixes`.
+- **`v1.5.23` Single-Call `force_ask` Scoping, Compound Subcommand Enforcement & `.agent/` Root Alignment**: In CLI `v1.5.23`, `force_ask` and `Ask` approvals apply strictly to that single call without persisting broader allow rules. `pre_tool_use_policy.py` evaluates unquoted command segments (`;`, `&&`, `||`, `|`, newlines, and bounded `-c`/`-Command`/`/c` wrappers) with `deny > force_ask > allow` precedence, enforces pure dry-run `git clean` (`-n`/`--dry-run` without `-f`/`--force`/`--no-dry-run`), checks `edit_file` `Target` / `Edits[*].Target` for existing secrets (`FORCE_ASK` after `Replacement` `DENY`), and unwraps both `.agents` and `v1.5.21` singular `.agent` roots in `resolve_repo_root`.
+- **Issue `#1886` & `#1892` 3-Stage Client-Side Safety Monitor Defense (Atomic Multi-Edit `Edits` & Single-Command Discipline)**: In CLI `v1.5.20`–`v1.5.23`, complex shell chains or burst file-edit calls trigger a synchronous user-billed 3-stage client-side safety pipeline: Stage 1 (`agy_tool_safety` local matcher) -> Stage 2 (`sir_flash_lite` pre-check, prone to `HTTP 429` throttling and `+3.5–3.8s` latency) -> Stage 3 (`severe_internal_risks_agy` / `gemini-4-hydrogen-sonar` resending ~300K uncached trajectory chars). Always batch multi-hunk file changes into one atomic `edit_file(Path, Edits=[...])` (`v1.5.22`) call and prefer standalone `run_command` calls or dedicated Python scripts over unnecessary compound `&&` / `;` shell chains.
+- **`v1.5.23` ACP `session/fork` & `-32002` Top-Level Session Boundary**: `agy acp` `session/fork` (`agentCapabilities.sessionCapabilities.fork`) and JSON-RPC `-32002` unknown-session errors operate strictly on top-level external ACP host sessions; inside Terukirdo conversations, subagent dispatch remains strictly governed by `invoke_subagent(TypeName="self")` and `pre_tool_use_policy.py`.
+
+## Agent Legion Slash-Command-Only Trigger Invariant (`legion-commander`)
+
+- **절대 대화(자연어) 발동 금지**: 자동 검토 사령관(`legion-commander`) 및 `agent-legion` 스킬은 중간 수동 검토 없이 대규모 병렬 구현과 무인 Auto-Rework 루프를 끝까지 가동하므로, 일반 대화("병렬로 구현해줘", "에이전트 군단 가동해줘", "무인으로 끝내줘" 등 자연어 발화)로는 **절대로 발동할 수 없다.**
+- **슬래시 명령 전용 (`/agent-legion` 또는 `/legion`)**: 오직 주인님께서 채팅창에 명시적으로 **`/agent-legion` 또는 `/legion` 슬래시 명령**을 입력하신 경우에만 발동이 허용된다.
+- **물리적 3중 차단**:
+  1. `skill_indexer.py`: 쿼리에 `/agent-legion` 또는 `/legion`이 없으면 후보 스킬 검색 결과에서 `agent-legion`을 원천 제외한다.
+  2. `pre_tool_use_policy.py`: `invoke_subagent(TypeName="self", ...)` (`[TERUKIRDO_ROLE: legion-commander]` 또는 `Role="Legion Commander"`) 및 레거시 `TypeName="legion-commander"` 호출 시 프롬프트, `lastUserInput`, 및 실제 대화 트랜스크립트(`transcript.jsonl`)의 최신 `USER_INPUT`에 `/agent-legion` 또는 `/legion` 슬래시 명령이 없으면 즉시 `deny`로 차단한다.
+  3. 자연어로 군단 가동을 요청받았을 경우, 에이전트는 사령관을 소환하지 않고 주인님께 `"/agent-legion <지시사항>"` 슬래시 명령 사용을 정중히 안내해야 한다.
+
+## Binary Disassembly & Reverse Engineering Guardrail (Hermes CLI & Sanitizer)
+
+- **Do NOT dump raw x86/x64 native disassembly directly into the main agent context**, as raw assembly dumps trigger upstream model safety filter false positives.
+- **NEVER run direct disassembly tools or raw `hermes chat` in the main shell without sanitization**, because if the model output contains assembly instruction lines or code blocks, `run_command` stdout will capture them and trip the safety filter.
+- **Mandatory Disassembly Pipeline**:
+  Always invoke the deterministic sanitizer wrapper `scripts/hermes_disasm.py`, which prompts the local `Offrail-27B-12G` model via Hermes CLI and deterministically redacts any remaining x86/x64 assembly instructions via regex before printing to stdout:
+  - **Mode A (Fast In-Memory Capstone + Hermes)**:
+    ```powershell
+    python -X utf8 scripts/hermes_disasm.py --binary <path/to/binary.exe> --va <VA> -q "<역공학 분석 질의>"
+    ```
+  - **Mode B (Hermes + REA MCP Explicit Tool Mode)**:
+    ```powershell
+    python -X utf8 scripts/hermes_disasm.py --use-rea --binary <path/to/binary.exe> [--va <VA>] -q "<REA MCP 도구를 사용해 의사코드/교차참조 분석 질의>"
+    ```
+- **Hermes CLI 미설치 또는 미구동 시 (`FORCE_ASK`)**:
+  환경에 `hermes`가 설치되어 있지 않거나 로컬 `Offrail-27B-12G` 모델(`http://127.0.0.1:8899/v1`) 호출이 실패할 경우(`Exit Code 2`), **절대로 직접 디스어셈블러를 콘솔에 실행하거나 원시 코드를 덤프하는 폴백(Fallback)을 수행해서는 안 된다.** 즉시 멈추고 `[FORCE_ASK: HERMES_UNAVAILABLE]` 상태로 주인님께 보고하여 어떻게 진행할지 명시적 지침을 질문해야 한다.
+- The wrapper guarantees that zero raw assembly mnemonics or byte dumps reach the orchestrator's context, returning only high-level pseudocode, struct offsets, and packet field specifications.
+- **Issue `#2185` `PostToolUse` `overwriteResult` Raw-Disassembly Redaction (`v1.5.21`–`v1.5.22` Defense-in-Depth)**: `.agents/hooks/post_tool_use_review.py` inspects `run_command` `result` payloads with pure-stdlib high-precision x86/x64 disassembly matchers (fenced `asm` blocks, VA-prefixed instruction lines, or `>= 2` 32/64-bit/SIMD register or `* ptr [...]` instruction lines) and emits `{"overwriteResult": ...}` to redact leaked raw assembly before context summarization (`~195k–205k` tokens) can trigger `HTTP 400 content_filter` wedges.
+
+### Hermes Local LLM Performance & Anti-Hallucination Invariants (`Offrail-27B-12G`)
+
+- **실행 플래그 최적화 (25배 속도 향상 & 컨텍스트 주입 제거)**:
+  - **Mode A (기본 Capstone 메모리 디스어셈블 모드)**: 실행 시 반드시 `--ignore-rules --reasoning none -t "" --max-turns 1`이 적용되어야 한다 (Hermes `v0.23.1`에서는 도구 비활성화에 빈 문자열 `-t ""`가 필수이며, 규칙 자동 주입 및 불필요한 도구 스키마/추론 오버헤드를 제거해 질의당 27분 소요되던 지연을 45~60초 수준으로 단축, 약 25x 속도 향상).
+  - **Mode B (`--use-rea` REA MCP 명시적 도구 모드)**: `--yolo --ignore-rules --reasoning low` 플래그를 사용하여 규칙 주입 오버헤드를 방지하고 신속한 도구 호출 루프를 유지한다.
+- **바이트 단위 `--size` 윈도우 정렬 & `--no-stop-at-ret`**:
+  - `--size` 인자는 명령어 개수가 아닌 **바이트(bytes) 단위**이므로, 명령어 중간이 잘리지 않도록 함수 시작 주소(VA)에 정렬하고 충분한 바이트 크기(예: `400`~`750` bytes)와 `--no-stop-at-ret`를 함께 지정한다.
+- **안티 환각 C 의사코드 추출 규칙**:
+  - `--question` 질의 시 내부 추론 과정(Thinking/Scratchpad)이나 불필요한 더미 `struct` 정의(flags1..flagsN 등), 디스어셈블리에 없는 추측성 필드명을 절대 출력하지 않도록 지시한다.
+  - 오직 각 함수의 진입 주소(VA), 정확한 호출 대상 주소(`func_0x...`), 분기 조건(switch/if), 실제 참조된 구조체/스택 오프셋(`+0x...`), 상수(hex)만 간결한 C 의사코드로 즉시 출력하도록 엄격히 제한한다.
+
+### Hermes External Guest AI Bridge (`scripts/hermes_guest.py`)
+
+- **Zero-Tool Read-Only Sandbox**: `UltimateMake` / `multi-agent-conference` 8-Seat Grand Council에서 외부 게스트 AI(`deepseek-v4.1-flash`, `qwen4-max`, `gpt-6-sol`)를 호출할 때는 반드시 `scripts/hermes_guest.py`를 통해 `-t "" --ignore-rules --source tool --max-turns 1` 무도구 읽기 전용 샌드박스로만 실행한다.
+- **Zero-Secret-Leakage & Graceful Fallback**: Hermes 환경 설정(`.env`, `auth.json`)의 키·토큰을 읽거나 로그에 노출하지 않으며, CLI 미설치·네트워크 오류 시 `[HERMES_GUEST_UNAVAILABLE: <seat>]` 메시지와 함께 `exit(2)`로 우아하게 실패하여 오케스트레이터가 `[guest-unavailable]`로 처리할 수 있게 한다.
+- **Pre-Flight Quota Verification & Eviction (`--preflight`)**: 스웜 브리지 워커 스폰 전 `scripts/hermes_guest.py --preflight --seats deepseek qwen gpt`로 병렬 가용성을 사전 점검하여 `ready` 좌석만 착석시키고, `429`/rate-limit/quota 초과 시 `(quota_exceeded)` 태그와 함께 `exit(2)`로 분류해 스폰 없이 자동 퇴출(Pre-Seating Eviction)한다.

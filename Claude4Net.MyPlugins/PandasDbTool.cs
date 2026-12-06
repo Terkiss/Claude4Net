@@ -627,7 +627,8 @@ namespace Claude4Net.Tools
 
             try
             {
-                string snapshotDir = Path.Combine(AppState.SystemBaseDir, "db", "snapshots");
+                var stateCtx = PandasUniverseManager.GetCurrentContext();
+                string snapshotDir = stateCtx.SnapshotsDir;
                 if (!Directory.Exists(snapshotDir)) Directory.CreateDirectory(snapshotDir);
                 string snapshotPath = Path.Combine(snapshotDir, $"{safeName}.db");
 
@@ -671,7 +672,8 @@ namespace Claude4Net.Tools
 
             try
             {
-                string snapshotPath = Path.Combine(AppState.SystemBaseDir, "db", "snapshots", $"{safeName}.db");
+                var stateCtx = PandasUniverseManager.GetCurrentContext();
+                string snapshotPath = Path.Combine(stateCtx.SnapshotsDir, $"{safeName}.db");
                 if (!File.Exists(snapshotPath))
                     return new { status = "Error", message = $"Snapshot file not found: {snapshotPath}" };
 
@@ -687,7 +689,7 @@ namespace Claude4Net.Tools
                     }
 
                     // 복구 후 기본 테이블 존재 여부 보장
-                    PandasUniverseManager.Instance.EnsureBaselineTablesInternal(u);
+                    PandasUniverseManager.EnsureBaselineTablesInternal(u);
                 });
 
                 return new { status = "Success", message = $"DataUniverse restored from snapshot {safeName}." };
