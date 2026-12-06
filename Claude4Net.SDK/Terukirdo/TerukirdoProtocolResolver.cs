@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 
 namespace Claude4Net.SDK.Terukirdo
 {
@@ -13,6 +14,7 @@ namespace Claude4Net.SDK.Terukirdo
     {
         private static readonly (int Major, int Minor, int Patch) EmbeddedVersion = (6, 0, 0);
         public const string EmbeddedVersionString = "v6.0";
+        public const string EmbeddedManifestResourceName = "Claude4Net.SDK.Terukirdo_Protocol_v6.0.md";
 
         public const string EmbeddedProtocolV60 = @"# 👑 TERUKIRDO SUPREME MAID ORCHESTRATOR PROTOCOL (v6.0 - Embedded Core)
 
@@ -45,6 +47,43 @@ namespace Claude4Net.SDK.Terukirdo
 * **Default-Fail 무결성 검증**: 코드 변경 후 반드시 빌드와 테스트를 직접 실행하여 오류 0개, 경고 0개를 확인합니다.";
 
         public const string EmbeddedProtocolV54 = EmbeddedProtocolV60;
+
+        private static readonly Lazy<string> LazyEmbeddedProtocolText = new(
+            LoadEmbeddedProtocolFromManifest,
+            LazyThreadSafetyMode.ExecutionAndPublication);
+
+        private readonly string? _baseDirectoryOverride;
+
+        public TerukirdoProtocolResolver(string? baseDirectoryOverride = null)
+        {
+            _baseDirectoryOverride = baseDirectoryOverride;
+        }
+
+        public static string GetEmbeddedProtocolText() => LazyEmbeddedProtocolText.Value;
+
+        private static string LoadEmbeddedProtocolFromManifest()
+        {
+            try
+            {
+                using Stream? stream = typeof(TerukirdoProtocolResolver).Assembly
+                    .GetManifestResourceStream(EmbeddedManifestResourceName);
+                if (stream != null)
+                {
+                    using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+                    string manifestText = reader.ReadToEnd();
+                    if (!string.IsNullOrWhiteSpace(manifestText))
+                    {
+                        return manifestText;
+                    }
+                }
+            }
+            catch
+            {
+                // 매니페스트 스트림 로드 실패 시 내장 요약 상수로 안전 폴백
+            }
+
+            return EmbeddedProtocolV60;
+        }
 
         public ProtocolResolutionResult ResolveProtocol(string? workspaceRoot = null)
         {
@@ -80,7 +119,7 @@ namespace Claude4Net.SDK.Terukirdo
                     {
                         result.Version = EmbeddedVersionString;
                         result.Source = "Embedded Core (Fallback)";
-                        result.ProtocolText = EmbeddedProtocolV60;
+                        result.ProtocolText = GetEmbeddedProtocolText();
                         result.IsElevatedFromFile = false;
                     }
                 }
@@ -89,7 +128,7 @@ namespace Claude4Net.SDK.Terukirdo
                     // 파일 읽기 실패 시 내장 기본값으로 안전 폴백
                     result.Version = EmbeddedVersionString;
                     result.Source = "Embedded Core (Fallback)";
-                    result.ProtocolText = EmbeddedProtocolV60;
+                    result.ProtocolText = GetEmbeddedProtocolText();
                     result.IsElevatedFromFile = false;
                 }
             }
@@ -98,7 +137,7 @@ namespace Claude4Net.SDK.Terukirdo
                 // 상위 버전 파일이 없거나 디렉터리가 비어 있는 경우 내장 v6.0 기본값 사용
                 result.Version = EmbeddedVersionString;
                 result.Source = "Embedded Core";
-                result.ProtocolText = EmbeddedProtocolV60;
+                result.ProtocolText = GetEmbeddedProtocolText();
                 result.IsElevatedFromFile = false;
             }
 
@@ -130,21 +169,31 @@ namespace Claude4Net.SDK.Terukirdo
         private List<(string Path, (int Major, int Minor, int Patch) Version, string VersionStr)> FindProtocolFiles(string root)
         {
             var results = new List<(string, (int, int, int), string)>();
+            var scannedDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var scannedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            void ScanDir(string dir)
+            void ScanDir(string? dir)
             {
-                if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return;
+                if (string.IsNullOrWhiteSpace(dir)) return;
                 try
                 {
-                    foreach (var file in Directory.GetFiles(dir, "Terukirdo_Protocol_v*.md"))
+                    string canonicalDir = Path.TrimEndingDirectorySeparator(Path.GetFullPath(dir));
+                    if (!scannedDirs.Add(canonicalDir) || !Directory.Exists(canonicalDir))
                     {
-                        if (scannedPaths.Add(file))
+                        return;
+                    }
+
+                    string[] files = Directory.GetFiles(canonicalDir, "Terukirdo_Protocol_v*.md");
+                    Array.Sort(files, StringComparer.OrdinalIgnoreCase);
+                    foreach (var file in files)
+                    {
+                        string canonicalFile = Path.GetFullPath(file);
+                        if (scannedPaths.Add(canonicalFile))
                         {
-                            var parsed = ParseVersionFromFileName(file);
+                            var parsed = ParseVersionFromFileName(canonicalFile);
                             if (parsed.HasValue)
                             {
-                                results.Add((file, parsed.Value.Version, parsed.Value.VersionStr));
+                                results.Add((canonicalFile, parsed.Value.Version, parsed.Value.VersionStr));
                             }
                         }
                     }
@@ -156,13 +205,27 @@ namespace Claude4Net.SDK.Terukirdo
             ScanDir(root);
 
             // 2. 워크스페이스 docs 디렉터리
-            ScanDir(Path.Combine(root, "docs"));
+            if (!string.IsNullOrWhiteSpace(root))
+            {
+                ScanDir(Path.Combine(root, "docs"));
+            }
 
-            // 3. 사용자 글로벌 디렉터리 (~/.claude4net/)
+            // 3. 실행 바이너리 배포 디렉터리 (AppContext.BaseDirectory 또는 테스트 오버라이드)
+            string? baseDir = _baseDirectoryOverride ?? AppContext.BaseDirectory;
+            if (!string.IsNullOrWhiteSpace(baseDir))
+            {
+                ScanDir(baseDir);
+                ScanDir(Path.Combine(baseDir, "protocols"));
+            }
+
+            // 4. 사용자 글로벌 디렉터리 (~/.claude4net/)
             string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            string globalClaudeDir = Path.Combine(userProfile, ".claude4net");
-            ScanDir(globalClaudeDir);
-            ScanDir(Path.Combine(globalClaudeDir, "protocols"));
+            if (!string.IsNullOrWhiteSpace(userProfile))
+            {
+                string globalClaudeDir = Path.Combine(userProfile, ".claude4net");
+                ScanDir(globalClaudeDir);
+                ScanDir(Path.Combine(globalClaudeDir, "protocols"));
+            }
 
             return results;
         }
@@ -171,16 +234,45 @@ namespace Claude4Net.SDK.Terukirdo
         {
             try
             {
-                string localAgents = Path.Combine(root, "AGENTS.md");
-                if (File.Exists(localAgents))
+                if (!string.IsNullOrWhiteSpace(root))
                 {
-                    return File.ReadAllText(localAgents);
+                    string localAgents = Path.Combine(root, "AGENTS.md");
+                    if (File.Exists(localAgents))
+                    {
+                        string content = File.ReadAllText(localAgents);
+                        if (!string.IsNullOrWhiteSpace(content))
+                        {
+                            return content;
+                        }
+                    }
                 }
 
-                string globalAgents = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude4net", "AGENTS.md");
-                if (File.Exists(globalAgents))
+                string? baseDir = _baseDirectoryOverride ?? AppContext.BaseDirectory;
+                if (!string.IsNullOrWhiteSpace(baseDir))
                 {
-                    return File.ReadAllText(globalAgents);
+                    string baseAgents = Path.Combine(baseDir, "AGENTS.md");
+                    if (File.Exists(baseAgents))
+                    {
+                        string content = File.ReadAllText(baseAgents);
+                        if (!string.IsNullOrWhiteSpace(content))
+                        {
+                            return content;
+                        }
+                    }
+                }
+
+                string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                if (!string.IsNullOrWhiteSpace(userProfile))
+                {
+                    string globalAgents = Path.Combine(userProfile, ".claude4net", "AGENTS.md");
+                    if (File.Exists(globalAgents))
+                    {
+                        string content = File.ReadAllText(globalAgents);
+                        if (!string.IsNullOrWhiteSpace(content))
+                        {
+                            return content;
+                        }
+                    }
                 }
             }
             catch { }

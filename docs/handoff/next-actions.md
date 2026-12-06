@@ -9,8 +9,8 @@
 - Status: approved
 - Skill: `verify-change`
 - Priority: P1
-- Reason: `SPEC-20261206-RUNTIME-V31` (`Cards 1–4`) passed `First Reviewer` (`PASS`), `Tech Expert` (`ARCHITECTURALLY ACCEPTABLE`), and full `1,265 / 1,265` Release test verification (`0 Errors, 0 Warnings`); execute Final Approach Control raw Git checks before requesting Master's commit approval.
-- Verification: `dotnet build Claude4Net.slnx -c Release` (`0 Errors, 0 Warnings`), `1,265 / 1,265` tests passing, and `git diff --check` (`exit_code == 0`).
+- Reason: `SPEC-20261206-RUNTIME-V31` (`Cards 1–4`) and `SPEC-20261207-PROTOCOL-EMBED-V6` passed Release build (`0 Errors, 0 Warnings`) and full `1,268 / 1,268` test verification; execute Final Approach Control raw Git checks before requesting Master's commit approval.
+- Verification: `dotnet build Claude4Net.slnx -c Release` (`0 Errors, 0 Warnings`), `1,268 / 1,268` tests passing, and `git diff --check` (`exit_code == 0`).
 
 #### Steps
 
@@ -32,6 +32,6 @@
 
 ## Handoff Notes
 
-- Key spec: `docs/specs/claude4net_v3_1_runtime_modernization.spec.md` (`SPEC-20261206-RUNTIME-V31`).
+- Key specs: `docs/specs/claude4net_v3_1_runtime_modernization.spec.md` (`SPEC-20261206-RUNTIME-V31`) and `docs/specs/protocol_v6_embedded_resource.spec.md` (`SPEC-20261207-PROTOCOL-EMBED-V6`).
 - Out-of-scope guards: Do not modify `docs/ebook/**`, `Claude4Net.MyPlugins/ImageEngineTool.cs`, `.agents/**`, `AGENTS.md`, or `Terukirdo_Protocol_v6.0.md`.
 - Do not duplicate completed decisions from `docs/handoff/decisions.md`.

@@ -589,3 +589,19 @@
   - Tech Expert: `ARCHITECTURALLY ACCEPTABLE`
   - Full Solution Test Verification: `1,265 / 1,265` Passed (`0 Errors, 0 Warnings`, `0 Failed`)
   - `git diff --check`: `PASS` (`exit_code == 0`)
+
+
+[2026-12-07T07:22:00+09:00] [GOAL_COMPLETED] [Terukirdo Protocol v6.0 Binary-Embedded Manifest Resource & AppContext.BaseDirectory Resolution]
+- Spec Reference: `docs/specs/protocol_v6_embedded_resource.spec.md` (`SPEC-20261207-PROTOCOL-EMBED-V6`, `COMPLETED`)
+- Master Decision Bound: `확정 결정: 선택지 A — <EmbeddedResource> 바이너리 내장 + AppContext.BaseDirectory 탐색`
+- Implementation Summary:
+  - `Claude4Net.SDK/Claude4Net.SDK.csproj`: Embedded `..\Terukirdo_Protocol_v6.0.md` as `LogicalName="Claude4Net.SDK.Terukirdo_Protocol_v6.0.md"` (`Condition="Exists('..\Terukirdo_Protocol_v6.0.md')"`).
+  - `Claude4Net.SDK/Terukirdo/TerukirdoProtocolResolver.cs`: Added `EmbeddedManifestResourceName`, thread-safe `Lazy<string>` `GetEmbeddedProtocolText()` (reading full 1,912-line UTF-8 manifest stream with fallback to `EmbeddedProtocolV60`), `TerukirdoProtocolResolver(string? baseDirectoryOverride = null)` constructor, 4-tier `Path.GetFullPath`-deduplicated `FindProtocolFiles` (`root -> root/docs -> baseDir[/protocols] -> ~/.claude4net[/protocols]`), and `baseDir/AGENTS.md` lookup in `FindAgentsMd`.
+  - `Claude4Net.Tests/ProtocolEmbeddedBundleTests.cs`: Added 3 deterministic tests verifying manifest resource stream contents (`>50,000` chars, sections `# 1`, `# 14`, `# 16`), empty deployment directory `SystemPromptBuilder.Build` integration, and `AppContext.BaseDirectory` precedence/tie-breaking/elevation.
+  - Synchronized `README.md`, `README.ko.md`, `README.ja.md` (`1,268+` tests & Section 6 `<EmbeddedResource>` documentation), `MEMORY.md`, and `docs/handoff/*`.
+- Raw Verification Evidence:
+  - `validate_spec_lock.py --spec docs/specs/protocol_v6_embedded_resource.spec.md`: `PASS` (`exit_code == 0`)
+  - `dotnet build Claude4Net.slnx -c Release`: `PASS` (`0 Warnings, 0 Errors`, `exit_code == 0`)
+  - `ProtocolEmbeddedBundleTests` + `TerukirdoProtocolResolverTests` + `Gemini4CarbonModernizationTests` + `TerukirdoCoreTests`: `117 / 117` Passed (`0 Failed`, `exit_code == 0`)
+  - `validate_harness.py`: `PASS` (`exit_code == 0`)
+  - `git diff --check`: `PASS` (`exit_code == 0`)

@@ -6,7 +6,10 @@
 
 ## 1. Hot Memory (Current Status & Active Invariants)
 
-### Current Status (`2026-12-07` — Branch: `experiment`, `0 Errors / 0 Warnings`, `1,265 / 1,265` Tests Passing)
+### Current Status (`2026-12-07` — Branch: `experiment`, `0 Errors / 0 Warnings`, `1,268 / 1,268` Tests Passing)
+- **Terukirdo Protocol v6.0 Binary-Embedded Manifest Resource (`SPEC-20261207-PROTOCOL-EMBED-V6` — `COMPLETED`)**:
+  - Embedded the full 1,912-line `Terukirdo_Protocol_v6.0.md` inside `Claude4Net.SDK.dll` via `<EmbeddedResource Include="..\Terukirdo_Protocol_v6.0.md" LogicalName="Claude4Net.SDK.Terukirdo_Protocol_v6.0.md" ... />` in `Claude4Net.SDK/Claude4Net.SDK.csproj`.
+  - Upgraded `Claude4Net.SDK/Terukirdo/TerukirdoProtocolResolver.cs` with thread-safe `Lazy<string>` `GetEmbeddedProtocolText()` (falling back to `EmbeddedProtocolV60` only if manifest stream is absent/whitespace), `baseDirectoryOverride` constructor, and 4-tier canonicalized scan order (`workspace -> workspace/docs -> AppContext.BaseDirectory[/protocols] -> ~/.claude4net[/protocols]`) plus `AppContext.BaseDirectory/AGENTS.md` lookup; verified via `Claude4Net.Tests/ProtocolEmbeddedBundleTests.cs`.
 - **v3.1 Deep Runtime Modernization (`SPEC-20261206-RUNTIME-V31` — `COMPLETED`)**:
   - **Full-Stack Reasoning Effort & Extended Thinking (`Card_1`)**: Added `EffortScope` (`AsyncLocal<string?>`), `AppState.ActiveEffort`, `--effort xhigh` CLI support, `/effort [low|medium|high|xhigh|max|auto]` command, `GeminiProvider` `thinkingLevel` + `maxOutputTokens` scaling (`8192`–`65536`), `ClaudeService` Anthropic Extended Thinking (`thinking.budget_tokens`, `max_tokens = budget_tokens + 8192`, `thinking_delta` -> `ThinkingDelta`, and `signature_delta` preservation before `tool_use`), and `:7836` OpenAI `/v1/chat/completions` `reasoning_effort` validation + concurrency-isolated `EffortScope`.
   - **Hybrid AGY `--conversation` Delta Session & Zero-Duplication Handler Facade (`Card_2`)**: Upgraded stateful `GeminiCliProvider` to capture `conversation_id` from `stream-json` output, resume Turn 2+ via `agy --conversation <id>` with compact delta prompts and automatic cold-bootstrap fallback on non-zero exit or `SetHistory()`, while keeping `:7836` API mode stateless; consolidated 6 duplicated handler classes (`ProviderCommands`, `SystemCommands`, `AgentGoalCommands`, `AgentControlCommands`, `FileCommands`, `SpecVerifyCommands`) into `Claude4Net.Runtime/Handlers/*` SSOT with 1-line thin facades in `Claude4Net.Commands/Handlers/*` (eliminating ~2,300 duplicate lines).
@@ -15,6 +18,7 @@
   - Global defaults (`AppState.ActiveModel`, `SettingsManager`, `SmartRouter`) set to `gemini-4-carbon-high` (2M context), rate-limit recovery to `gemini-4-hydrogen-high` (1M context), all 20 Antigravity CLI `v1.5.23` slugs normalized, and embedded fallback protocol elevated to `v6.0`.
 
 ### Active Invariants & Finalized Master Decisions (`확정 결정:`)
+- [decision][refs:1][last_verified:2026-12-07] 확정 결정: 선택지 A — `<EmbeddedResource>` 바이너리 내장 + `AppContext.BaseDirectory` 탐색을 채택하여 1,912줄 `Terukirdo_Protocol_v6.0.md` 전문을 `Claude4Net.SDK.dll` 매니페스트 리소스(`Claude4Net.SDK.Terukirdo_Protocol_v6.0.md`)로 컴파일하고, `root -> root/docs -> AppContext.BaseDirectory[/protocols] -> ~/.claude4net[/protocols]` 4단계 정규화 순서로 프로토콜 및 `AGENTS.md`를 해석한다 (Evidence: `Claude4Net.SDK/Claude4Net.SDK.csproj`, `Claude4Net.SDK/Terukirdo/TerukirdoProtocolResolver.cs`, `Claude4Net.Tests/ProtocolEmbeddedBundleTests.cs`).
 - [decision][refs:2][last_verified:2026-12-06] 확정 결정: 추론 강도(`EffortLevel`)는 `low|medium|high|xhigh|max` 5단계로 표준화하고 `EffortScope.Current` (`AsyncLocal`) `??` `AppState.ActiveEffort` `??` 모델 접미사 우선순위로 해석하며, `:7836` API 요청 핸들러는 전역 `AppState.ActiveEffort`를 절대 변이시키지 않고 `EffortScope.Begin(request.ReasoningEffort)`로만 격리 전파한다 (Evidence: `Claude4Net.SDK/EffortScope.cs`, `Claude4Net.Runtime/ApiServer/Claude4NetApiServer.cs`).
 - [decision][refs:2][last_verified:2026-12-06] 확정 결정: `GeminiCliProvider`는 `:7836` API 모드(`EmptyToolRegistry`)에서 100% 무상태를 유지하고, CLI/서브에이전트 모드에서는 `stream-json`의 `conversation_id`를 캡처해 2턴부터 `--conversation <id>` 증분 프롬프트만 전송하되 실패 또는 `SetHistory` 호출 시 전체 부트스트랩 프롬프트로 투명 폴백한다 (Evidence: `Claude4Net.Api/GeminiCliProvider.cs`).
 - [decision][refs:2][last_verified:2026-12-06] 확정 결정: 6개 명령 핸들러 정본(SSOT)은 `Claude4Net.Runtime.Handlers`에 단일화하고 `Claude4Net.Commands.Handlers`는 1줄 위임 파사드만 유지한다(`SystemCommands.HandleHelp` 제외) (Evidence: `Claude4Net.Commands/Handlers/ProviderCommands.cs`, `Claude4Net.Runtime/Handlers/ProviderCommands.cs`).
@@ -23,14 +27,14 @@
 - [decision][refs:3][last_verified:2026-12-06] 확정 결정: 무차별 `<NoWarn>`을 금지하고 `0 Warnings` 빌드를 유지하며, `docs/ebook/**`, `Claude4Net.MyPlugins/ImageEngineTool.cs`, `.agents/**`, `AGENTS.md`, `Terukirdo_Protocol_v6.0.md`는 변경 범위에서 제외한다 (Evidence: `Directory.Build.props`, `docs/specs/claude4net_v3_1_runtime_modernization.spec.md`).
 
 ### Active Task
-- None — `SPEC-20261206-RUNTIME-V31` (`Cards 1–4`) verified (`1,265 / 1,265` All-Pass, `0 Errors, 0 Warnings`, `First Reviewer: PASS`, `Tech Expert: ARCHITECTURALLY ACCEPTABLE`); awaiting Final Approach Control and Master commit instruction on branch `experiment`.
+- None — `SPEC-20261206-RUNTIME-V31` and `SPEC-20261207-PROTOCOL-EMBED-V6` verified (`1,268 / 1,268` All-Pass, `0 Errors, 0 Warnings`); awaiting Final Approach Control and Master commit instruction on branch `experiment`.
 
 ### Known Risks
 - Host environment lacks the Python `openai` pip package in `PyManager\python.exe` and exposes a Windows Store `WindowsApps\python.exe` stub (`exit code 9009`), so `OfficialOpenAiSdkBlackBoxIntegrationTests` remains `BLOCKED_ENVIRONMENT` unless `CLAUDE4NET_TEST_PYTHON` points to an interpreter with `openai` installed.
 - Pre-existing uncommitted trailing whitespace exists in `.agents/skills/ultimate-make/scripts/validate_spec_lock.py` (outside application C# scope; `.agents/**` is SSOT-protected).
 
 ### Open Questions
-- None (all 6 architecture decisions for `SPEC-20261206-RUNTIME-V31` bound and approved by Master on `2026-12-06`).
+- None (all architecture decisions for `SPEC-20261206-RUNTIME-V31` and `SPEC-20261207-PROTOCOL-EMBED-V6` bound and approved by Master).
 
 ### Next Steps
 - Complete Final Approach Control raw Git inspection (`APPROVED FOR COMMIT ONLY`) and await Master commit instruction on branch `experiment`.
@@ -38,6 +42,8 @@
 ---
 
 ## 2. Warm Memory (Key Technical Learnings & Domain Insights)
+
+- **Actionable Insight [Single-File & Standalone Protocol Manifest Embedding]**: Use `<EmbeddedResource Include="..\Terukirdo_Protocol_v6.0.md" LogicalName="Claude4Net.SDK.Terukirdo_Protocol_v6.0.md" Condition="Exists('..\Terukirdo_Protocol_v6.0.md')" />` with `Lazy<string>` `Assembly.GetManifestResourceStream` decoding and `AppContext.BaseDirectory` (never `Assembly.Location`, which is empty under `PublishSingleFile=true`), canonicalizing candidate directories via `Path.TrimEndingDirectorySeparator(Path.GetFullPath(dir))` so equal-version workspace files take deterministic precedence over `AppContext.BaseDirectory` without duplicate scanning (Evidence: `Claude4Net.SDK/Claude4Net.SDK.csproj`, `Claude4Net.SDK/Terukirdo/TerukirdoProtocolResolver.cs`).
 
 - **Actionable Insight [Anthropic Extended Thinking Multi-Turn Invariants]**: When `thinking: { type: "enabled", budget_tokens: N }` is enabled on `ClaudeService`, gate activation with `!isLegacyNonThinkingModel && (!string.IsNullOrEmpty(explicitEffort) || modelSupportsThinking)` so Claude 3 / 3.5 models never receive `thinking` even when `--effort`/`EffortScope` is set, enforce `max_tokens > budget_tokens` (`budget_tokens + 8192`), map `tool_use` `input_json_delta` chunks by SSE content-block `index`, and prepend `{ type = "thinking", thinking = ..., signature = ... }` BEFORE `text` and `tool_use` in `_messageHistory` (Evidence: `Claude4Net.Api/ClaudeService.cs`).
 - **Actionable Insight [Isolated Subagent Providers, Canonical Tool Names & Ephemeral 429 Fallback]**: Never fall back to DI singleton `CreateProvider` inside `SubagentTool`; allocate via `ProviderRegistry.CreateIsolatedProvider(..., new RoleScopedToolRegistry(...))` where `SubagentRolePresets.CanonicalizeToolName` deterministically maps PascalCase DI `ITool.Name` values (`FileReadTool`, `FileWriteTool`, `LsTool` vs `LspTool`) to canonical snake_case tokens without substring false positives. On 429 fallback, use an ephemeral isolated provider with `providerRegistry.GetDefaultModel(fallbackProviderId, preferLarge: true)` and `[PRIOR ACTOR CONTEXT]` without overwriting `actor.SessionProvider` (Evidence: `Claude4Net.Runtime/Actors/SubagentRolePresets.cs`, `Claude4Net.Runtime/Actors/SubagentTool.cs`).

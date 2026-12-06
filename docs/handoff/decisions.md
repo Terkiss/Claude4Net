@@ -4,6 +4,18 @@
 
 ## Active Decisions
 
+### Decision: Terukirdo Protocol v6.0 `<EmbeddedResource>` Binary Bundling & `AppContext.BaseDirectory` Resolution
+
+- Status: active
+- Target doc: `docs/V2_Architecture_Spec.md`
+- Insert section: Terukirdo Protocol Resolver & Standalone Deployment
+- Related doc: `docs/specs/protocol_v6_embedded_resource.spec.md`
+- Reason: Guarantee standalone and `PublishSingleFile=true` builds carry the complete 1,912-line `Terukirdo_Protocol_v6.0.md` specification inside `Claude4Net.SDK.dll` without external `.md` files while supporting drop-in protocol and `AGENTS.md` overrides in `AppContext.BaseDirectory`.
+
+#### Content
+
+- `확정 결정:` 선택지 A — `<EmbeddedResource>` 바이너리 내장 + `AppContext.BaseDirectory` 탐색: Embed `..\Terukirdo_Protocol_v6.0.md` into `Claude4Net.SDK.dll` under logical manifest name `Claude4Net.SDK.Terukirdo_Protocol_v6.0.md`, cache UTF-8 manifest loading via `Lazy<string>` (`GetEmbeddedProtocolText()` with graceful fallback to `EmbeddedProtocolV60`), and scan `root -> root/docs -> AppContext.BaseDirectory[/protocols] -> ~/.claude4net[/protocols]` (plus `root/AGENTS.md -> AppContext.BaseDirectory/AGENTS.md -> ~/.claude4net/AGENTS.md`) with `Path.GetFullPath` deduplication.
+
 ### Decision: Full-Stack EffortLevel (`low|medium|high|xhigh|max`), `EffortScope` & Extended Thinking
 
 - Status: active

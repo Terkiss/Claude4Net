@@ -6,4 +6,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="..\Terukirdo_Protocol_v6.0.md" LogicalName="Claude4Net.SDK.Terukirdo_Protocol_v6.0.md" Condition="Exists('..\Terukirdo_Protocol_v6.0.md')" />
+  </ItemGroup>
+
 </Project>
